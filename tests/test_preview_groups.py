@@ -132,6 +132,7 @@ def gate_env(ref: str, preview_required: str, preview: str) -> dict[str, str]:
         "BUILD": "success",
         "CONTENT": "success",
         "SOLVERS": "success",
+        "NOTEBOOKS": "success",
         "WORKFLOWS": "success",
         "GITHUB_REF": ref,
         "PREVIEW": preview,

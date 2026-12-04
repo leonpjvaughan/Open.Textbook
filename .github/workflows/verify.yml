@@ -457,6 +457,44 @@ jobs:
           OTKD_JOBS: 2
         run: scripts/build-otkd.sh --check
 
+  # The study notebooks: their own uv project, run headless against otkd as it is on this
+  # branch. Path-gated on both, since an otkd change can break a notebook.
+  notebooks:
+    name: notebooks
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - id: changed
+        name: Did this push touch notebooks/ or solvers/otkd?
+        run: |
+          base="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          if [ -z "$base" ] || git diff --name-only "$base" HEAD -- notebooks solvers/otkd | grep -q .; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=no" >> "$GITHUB_OUTPUT"
+            echo "NOTE: notebooks/ and solvers/otkd unchanged; the notebook suite is skipped."
+          fi
+
+      - name: Set up uv
+        if: steps.changed.outputs.run == 'yes'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Install
+        if: steps.changed.outputs.run == 'yes'
+        run: uv sync --project notebooks --frozen
+
+      - name: Rules, bank, spine, and every notebook headless
+        if: steps.changed.outputs.run == 'yes'
+        working-directory: notebooks
+        run: uv run --frozen pytest -q -n 4
+
   workflows:
     name: lint workflows
     # Hosted runner. The self-hosted pool is idle; `deploy/runner/README.md` has the
@@ -561,7 +599,7 @@ jobs:
   # protection rule every time a book is added; requiring this does not.
   gate:
     name: all checks
-    needs: [plan, generated, build, content, solvers, otkd, otkd-tests, otkd-kernels, otkd-bundle, workflows, preview]
+    needs: [plan, generated, build, content, solvers, otkd, otkd-tests, otkd-kernels, otkd-bundle, notebooks, workflows, preview]
     if: always()
     # Hosted runner. The self-hosted pool is idle; `deploy/runner/README.md` has the
     # switch back if the hosted minutes run out.
@@ -579,6 +617,7 @@ jobs:
           OTKD_TESTS: ${{ needs.otkd-tests.result }}
           OTKD_KERNELS: ${{ needs.otkd-kernels.result }}
           OTKD_BUNDLE: ${{ needs.otkd-bundle.result }}
+          NOTEBOOKS: ${{ needs.notebooks.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           PREVIEW: ${{ needs.preview.result }}
           PREVIEW_REQUIRED: ${{ needs.plan.outputs.preview }}
@@ -619,6 +658,7 @@ jobs:
               esac
             done
           fi
+          required notebooks "$NOTEBOOKS"
           required workflows "$WORKFLOWS"
           if [ "$PREVIEW_REQUIRED" = "true" ]; then
             required preview "$PREVIEW"
