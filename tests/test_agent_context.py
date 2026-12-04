@@ -179,6 +179,7 @@ def nested_agents_files() -> list[str]:
             path
             for path in directory.rglob("AGENTS.md")
             if ".claude/worktrees" not in path.relative_to(ROOT).as_posix()
+            and not GENERATED_DIRS.intersection(path.relative_to(ROOT).parts)
         )
     return sorted(str(path.relative_to(ROOT)) for path in found)
 

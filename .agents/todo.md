@@ -4,7 +4,7 @@ Working notes for the collection. One item per change. Items are ordered, not
 dated: the first is next. This file is ours, not the reader's — the voice rules
 in `AGENTS.md` do not apply here, but the engineering rules do.
 
-**This file holds open items only.** Closed items are deleted (git history keeps their diagnosis). A new item goes at the next number, with its diagnosis, its fix and its own done-means. Open: 232, 233, 234, 235.
+**This file holds open items only.** Closed items are deleted (git history keeps their diagnosis). A new item goes at the next number, with its diagnosis, its fix and its own done-means. Open: 232, 233, 234, 235, 236, 237.
 
 Accepted limitations live where the check that records them lives (`tests/test_verify_coverage.py`, `books/*/curriculum.yaml`), not here.
 
@@ -77,4 +77,47 @@ and exports `PLAYWRIGHT_PATH`; have `check.sh` and the workflow call it.
       environment variable set
 - [ ] no absolute home-directory path remains in `scripts/` or `tools/src/`
 - [ ] CI and the local gate install the same Playwright version from one place
+
+## 236 — two false claims on numerical-methods pages
+
+**What is wrong.** Found while building `notebooks/methods/m02` and `m05`, which measure both.
+
+- `docs/root/order-of-newton/index.md:172-175`: "a derivative with a relative error δ leaves an
+  error of about √δ in the root". The iteration `x − f/((1+δ)f′)` keeps `f = 0` as its fixed
+  point, so an inexact derivative slows Newton to linear (ratio `δ/(1+δ)`) without moving the
+  root; M02 §2 measures this. What caps accuracy is the error in evaluating `f`, about
+  `ε/|f′|` at a simple root.
+- `docs/eigenvalue/shift-and-invert/index.md:136-139`: a shift on an eigenvalue gives "noise". In
+  floating point the pivot is tiny rather than zero, the solve is huge but lies along the
+  wanted eigenvector, and one normalised step gives it to working accuracy (Wilkinson's
+  observation); M05 §3 measures a shift `1e-10` away converging in one step. Only an exactly
+  zero pivot fails, and then the factorisation reports it.
+
+**Fix.** Rewrite both passages to the measured behaviour, citing the notebooks' runs as the check.
+
+**Done means**
+- [ ] neither sentence remains; the replacements state the linear rate and the one-step
+      convergence
+- [ ] `python -m textbook.lint` is clean and the book builds without a `math-error`
+
+## 237 — three ot-solve kernel defects found by the notebooks
+
+**What is wrong.**
+- `solvers/ot-solve/src/kernels/power.rs:99,134`: `D_ERROR = |angle − angle_exact|`, but an
+  eigenvector has no sign, so a start whose component along `u₁` is negative (start angle 3.0)
+  settles on `−u₁` and reports an error of π.
+- `solvers/ot-solve/src/kernels/wave.rs:79-85`: the previous level is seeded with the initial
+  displacement (`u⁻¹ = u⁰`), a first-order start; at Courant number 1 the leapfrog error is
+  about 0.033 where a second-order start (`u¹ = u⁰ + ½ν²δ²u⁰`) gives about 7e-16 (M06 §5).
+- `solvers/ot-solve/src/kernels/cg.rs:97-99`: the comment says a constant load "needs every
+  mode"; a symmetric load excites only the symmetric half (31 of 62), so CG finishes in about
+  `n/2` iterations (M04 §4).
+
+**Fix.** Measure the angle error modulo π; start the wave with the second-order Taylor step;
+correct the comment. Rebuild with `scripts/build-solvers.sh` and update the selftests.
+
+**Done means**
+- [ ] a power selftest from start angle 3.0 reports an error below its tolerance
+- [ ] the wave selftest at Courant number 1 matches d'Alembert to rounding
+- [ ] `scripts/build-solvers.sh --verify` and `node scripts/check-solvers.mjs` pass
 

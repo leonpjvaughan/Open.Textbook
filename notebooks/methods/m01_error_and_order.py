@@ -276,14 +276,20 @@ def _(alt, learn, mo, table):
 
 
 @app.cell
-def _(halve_chart, halve_pred, halve_q, learn, mo, table):
+def _(halve_chart, halve_pred, halve_q, learn, mo, pl, table):
     learn.reveal(
         halve_q,
         halve_pred.value,
         mo.vstack(
             [
                 halve_chart,
-                mo.ui.table(table.to_dicts(), selection=None),
+                mo.ui.table(
+                    table.with_columns(
+                        pl.col("forward", "central").round_sig_figs(4),
+                        pl.col("forward order", "central order").round(3),
+                    ).to_dicts(),
+                    selection=None,
+                ),
                 mo.md(
                     "The first forward order is 1.05, not 1.00: at $h = 0.1$ the $h^2$ term is "
                     "not yet negligible. That is the **pre-asymptotic** region, visible in one row."
@@ -398,7 +404,7 @@ def _(alt, floor, learn, mo, np, pl, shrink_pred, shrink_q):
                         mo.md(
                             "Measured best steps: "
                             + ", ".join(
-                                f"{r['method']} $h = {r['h']:.1e}$ (error {r['error']:.1e})"
+                                f"{r['method']} h = {r['h']:.1e} (error {r['error']:.1e})"
                                 for r in _best.sort("method").to_dicts()
                             )
                             + ". The central difference wins twice: a smaller error at every "

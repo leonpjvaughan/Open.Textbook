@@ -21,7 +21,7 @@ editable path dependency, so a notebook always runs the solver as it is on this 
   `DERIVED`. Warm-ups draw `RECALL` from one, two and four notebooks back in `bank.ORDER`
   (M then S), so methods return inside the suspension track.
 
-## The spine every notebook follows (enforced in `tests/test_notebooks.py`)
+## The spine every notebook follows (enforced in `notebooks/tests/test_notebooks.py`)
 
 1. Title, `learn.question(...)`, `learn.objectives(..., before=...)`.
 2. Try first: one `learn.predict(...)` on the driving question, revealed where it is answered.
@@ -55,11 +55,17 @@ editable path dependency, so a notebook always runs the solver as it is on this 
 
 ## Checking a notebook looks right
 
-The tests prove it runs, not that it reads well. Export and look:
+The tests prove it runs, not that it reads well, and an export hides everything behind a
+prediction. Review a copy with every reveal forced open:
 
 ```bash
-uv run marimo export html --no-include-code methods/m01_error_and_order.py -o /tmp/m01.html
+sed 's/^    import learn$/    import learn\n    learn.reveal = lambda q, a, r: r/' \
+    methods/m01_error_and_order.py > /tmp/m01_open.py
+uv run marimo export html --no-include-code /tmp/m01_open.py -o /tmp/m01.html
 ```
 
-Watch for a raw `$…$`, a Markdown line that starts with `0.` or `-` after wrapping (it becomes
-a list), and a chart shown before the prediction it answers.
+Find the repository with `learn.REPO`, never relative to the notebook, so a copy still runs.
+Look for: a raw `$…$` or a number in maths mode (`5.0e − 06`); a wrapped Markdown line that
+starts with `0.` or `-` and became a list; long floats in a table; a log axis with exact zeros;
+and, most often, **the answer printed above its own prediction** (a formula, a table column,
+or a sentence that settles it). Everything that answers a prediction goes inside its reveal.
