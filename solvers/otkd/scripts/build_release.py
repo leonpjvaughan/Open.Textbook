@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Build the release bundle: every example's payload and kernel, in one deterministic zip.
+"""Build the bundle: every example's payload and kernel, as a directory and a deterministic zip.
 
-This is transport for vendoring, not a runtime dependency. A site downloads the zip, verifies
-its digest and copies the files into its asset tree; from then on its build is offline. See
+`scripts/build-otkd.sh` (repository root) runs this to write the bundle the book vendors. See
 docs/wasm.md §6.
 
     uv run python scripts/build_release.py --version 0.1.0 --out dist

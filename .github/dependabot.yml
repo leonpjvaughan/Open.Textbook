@@ -38,6 +38,18 @@ updates:
         patterns:
           - "*"
 
+  # otkd is its own uv project with its own lockfile.
+  - package-ecosystem: uv
+    directory: /solvers/otkd
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    groups:
+      otkd:
+        patterns:
+          - "*"
+
   # The workflows themselves. A pinned action is a security decision, and one
   # that nobody revisits is a decision to stay on an old one.
   - package-ecosystem: github-actions
