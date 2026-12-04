@@ -158,9 +158,9 @@ def emit_wasm(model: Model, out_dir: str | Path, *, build: bool = True) -> dict:
 def _supported_kind(problem: Problem) -> str:
     """The solver the kernel will carry, or refuse.
 
-    Two are compiled: damped Newton for a square system, and Levenberg–Marquardt for a redundant
-    one. A compliant model needs the equilibrium root-find, which is not compiled yet; emitting a
-    kernel that solved the wrong equations would be worse than refusing. See docs/wasm.md §7.
+    Four are compiled: damped Newton for a square system, Levenberg–Marquardt for a redundant
+    one, the constrained equilibrium for a compliant one, and a trajectory for a dynamics study.
+    See docs/wasm.md §7.
     """
     from ..solvers.system import System
 
@@ -171,11 +171,7 @@ def _supported_kind(problem: Problem) -> str:
     kind = System(problem, problem.numbers(), problem.theta0()).classify()
     if kind in ("square", "redundant", "equilibrium"):
         return kind
-    hint = {
-        "equilibrium": "a compliant model needs the equilibrium root-find, which is not compiled yet",
-        "under": "the model is under-determined, so there is nothing to solve",
-    }[kind]
-    raise ValueError(f"the WASM kernel cannot solve this model yet: it is {kind!r}; {hint}")
+    raise ValueError("the WASM kernel cannot solve this model: it is under-determined")
 
 
 #: The config files a model is built from, in the order a bundle lists them.

@@ -1,39 +1,18 @@
 # AGENTS.md — Junior Cycle Mathematics
 
-Root and `books/AGENTS.md` first. **Junior Cycle Mathematics**, examined by the `SEC` at
-`O`/`H` — Ordinary and Higher, nothing else.
+Read the root and `books/AGENTS.md` first. **Junior Cycle Mathematics**, examined by the SEC at
+`O`/`H` (Ordinary and Higher) only.
 
-## What is different from the English books
-
-- **There is no Foundation level.** `tier_axis` has two codes and `O` is the lowest. Do not
-  add an `F`.
-- **The specification is a list of learning outcomes**, so each section's `refs:` names the
-  outcome (`AF.1`, `SP.4`). Copy the code from `curriculum.yaml`; do not invent one.
-- **A chapter is 3–7 sections**, and a section is the unit.
-- **Geometry is four chapters** — theorems, further theorems, constructions and
-  transformations.
-- **Proof is content.** Chapter 20 holds the theorems and the constructions; a stated,
-  unproved result carries a `:::prove <slug>` link to `books/proofs/proofs.yaml`. The slugs
-  that exist are `pythagoras`, `angles-in-a-triangle`, `angle-in-a-semicircle` and
-  `angle-at-the-centre`.
-
-## The reader
-
-12–14. Keep sentences short, define every term on first use, and never let a symbol appear
-before the idea it stands for. The chapter formula's low-stakes first contact decides whether
-the reader continues.
-
-## Traps local to this book
-
-- **The chapter problem is chosen by the author.** Where `curriculum.yaml` has no `anchor`,
-  write one, set it on the index, return to it in every section's `Progress check` and
-  resolve it on the Review.
-- **`sympy` only.** The book declares `oracles: [sympy]`, so a `structured` record or a
-  `sigfigs` check declares the `units` oracle at bank level, not in `book.yaml`.
-- **Eight to twelve problems in a practice bank**, longer than a Leaving Certificate set. A
-  Review bank carries the page's mixed set and may be longer.
-
-## Figures
-
-`docs/assets/figures/` holds `growth-curves`, `cuboid-volume` and `index-laws-practice`, the
-collection's first generated-practice figure. `ideas.md` lists this book as the largest gap.
+- **No Foundation level**: `O` is the lowest code. Do not add an `F`.
+- **`refs:` name the learning outcome** (`AF.1`, `SP.4`); copy it from `curriculum.yaml`,
+  never invent one.
+- **A chapter is 3–7 sections**; the section is the unit.
+- **Geometry is four chapters**: theorems, further theorems, constructions, transformations.
+- **Proof is content.** Chapter 20 holds the theorems and constructions; an unproved result
+  carries `:::prove <slug>` (slugs: `books/proofs/proofs.yaml`).
+- **The reader is 12–14.** Never let a symbol appear before the idea it stands for.
+- **The author chooses the chapter problem** where `curriculum.yaml` has no `anchor`: set it on
+  the index, return to it in each `Progress check`, resolve it on the Review.
+- **`oracles: [sympy]`**: a bank needing `structured` or `sigfigs` declares `units` at bank
+  level, not in `book.yaml`.
+- **A practice bank holds 8–12 problems**; a Review bank may be longer.

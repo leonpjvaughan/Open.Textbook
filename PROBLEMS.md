@@ -25,7 +25,7 @@ problems:
       - expr: "11"
 ```
 
-- `step_relation ∈ {equivalent, solutions, implies, apply}` (default `equivalent`). `implies` requires a superset and warns on extraneous roots.
+- A step's `relation` (default: the problem's `step_relation`, else `equivalent`) is one of `equivalent`, `solutions`, `implies`, `apply`. `implies` requires a superset and warns on extraneous roots; `apply` names its operation.
 - Decimals are rationalised (`0.65 → 13/20`) for exact symbolic comparison; keep units/currency in `statement`, never in CAS fields.
 - Books declare allowed oracles in `book.yaml → oracles:` (`[sympy]` or `[sympy, units]`); a bank may override with top-level `oracles:`.
 

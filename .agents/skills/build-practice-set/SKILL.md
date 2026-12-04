@@ -63,23 +63,10 @@ expanding.
 
 ## Write the bank
 
-Banks live in `books/<id>/problems/<bank>.yaml`. The schema, the relations and
-the verification limits are in `PROBLEMS.md`; read it before writing a step
-chain. The traps that have cost us before:
-
-- **Single-quote every string that contains maths.** Double-quoted YAML turns
-  `\a` and `\f` into control characters and silently corrupts LaTeX.
-- **No multi-line quoted scalars.** One value, one line.
-- **Keep units, words and `%` out of the CAS fields.** `£`, `p` and commas will
-  not parse; they belong in `statement`.
-- **Declare assumptions** (`symbols: {x: {real: true}}`) or valid steps such as
-  `sqrt(x**2) -> x` are rejected.
-- **Write exact values, not rounded ones.** Decimals are rationalised before
-  checking. Rounding needs a `rounded` or `between` check, not equality.
-- **A non-equivalence declares itself.** Squaring, multiplying by an unknown,
-  differentiating, substituting or integrating needs the right relation, not a
-  fake `equivalent` step. Squaring and multiplying can add roots: use `implies`
-  and check for extraneous roots explicitly.
+Banks live in `books/<id>/problems/<bank>.yaml`. The schema, relations and
+verification limits are in `PROBLEMS.md`; the traps that have cost us (quoting,
+units in CAS fields, assumptions, exact decimals, non-equivalent steps) are in
+`books/AGENTS.md`, Problem banks. Read both before writing a step chain.
 
 ## Verify
 

@@ -4,10 +4,9 @@ Root and `books/AGENTS.md` first. **A reference work, not a course**: `book.yaml
 curriculum, chapters, tiers or exam board — only `qualification: Reference`, `tier_axis: {}`,
 `oracles: []`, `theme: {}`.
 
-A map: system → how it was modelled → **class**, and what goes wrong if you answer it as
-another class → **flags**, which change the technique and not the class → **techniques** →
-**systems** → what a wrong answer looks like. *You need the method that answers your
-question, and the honesty to know which class your model is in.*
+A map: system → how it was modelled → **class** (and what goes wrong if answered as another)
+→ **flags** (change the technique, not the class) → **techniques** → **systems** → what a
+wrong answer looks like.
 
 `books/maths-applied/`'s four rules are **not universal** here: a model earns its place by
 **failing**, **one mechanism**, a thread **readable end to end**, nothing may **assume a
@@ -43,11 +42,13 @@ sub-map — entered by the question, methods named and priced, not derived.
 
 ## What a page is
 
-One page per class, named by its slug in `map.yaml`. Its eleven headings, and the six of a
-detail page, are fixed by the page contract and `tests/test_page_rules.py`: the reader's
-question, the system, the model, the discretisation, the signature, the flags, the
-techniques, the systems, what goes wrong, where it is used, what to read next. Two indexes
-serve the other directions: `techniques/` method → class, `symptoms/` wrong answer → class.
+One page per class, named by its slug in `map.yaml`. It opens "**You have one of these
+when**…", then ten fixed headings (`SKELETON` in `tests/test_reference_books.py`): what you
+are modelling, the model you write down, what it becomes on a computer, the signature, flags,
+techniques, systems that live here, what goes wrong, used in this collection, read next.
+Three indexes serve the other directions: `techniques/` method → class, `symptoms/` wrong
+answer → class, `systems/` system → class. `reading-the-class/`, `choosing-the-class/` and
+`worked-case/` carry the argument between the classes and the indexes.
 
 **Techniques** carries the **property table** first — *what your model is · the methods that
 fit · the price* — then the **method table**, marked `<!-- table: cards -->`, one sentence
@@ -71,17 +72,18 @@ Checked, not suggested:
   inside one.
 - **Every claim about a method comes from `sources.yaml`**, with a `role` saying source or
   further reading.
-- **`tests/test_page_rules.py`** fails one case per violation over every detail page;
+- A detail page's six headings, in order, open with `## What this page answers`
+  (`tests/rules.py`); **`tests/test_page_rules.py`** fails one case per violation, and
   **`tests/test_reference_books.py`** runs every program and compares its output.
 
 ## Voice
 
-The root's **Voice and language** applies in full, plus four: **name the class and the
+The root's **Voice and language** applies in full, plus: **name the class and the
 alternative** ("This is elliptic, and the method that works for parabolic problems will not
-work here"); **do not rank methods** — say when one wins and when it is wrong; **never imply
+work here"); **do not rank methods**, say when one wins and when it is wrong; **never imply
 more precision than the claim has** ("close to linear in the number of unknowns", not
-"O(n)"); **every claim about a method comes from `sources.yaml`**. Banned on top of the
-root's list: **"advanced"**, **"powerful"**, **"state of the art"**.
+"O(n)"). Banned on top of the root's list: **"advanced"**, **"powerful"**, **"state of the
+art"**.
 
 ## Figures
 
@@ -107,11 +109,12 @@ proved by the kernel's selftest.
 :::class saddle-point
 ```
 
-`engine/src/textbook/hooks/classes.py` resolves the slug against `map.yaml → pages`, emits a
-root-absolute `/numerical-methods/<slug>/` href inside one small aside, and prints the
-entry's `signature` under the link. An unknown slug fails the build, and so does a registry
-page with no signature. `:::used` reads every book's pages for `:::class` at build time, so
-the list cannot rot, and prints a sentence rather than nothing when a class is not used yet.
+`engine/src/textbook/hooks/classes.py` resolves the slug against `map.yaml → pages` and
+emits a root-absolute `/numerical-methods/<slug>/` link in one small aside, with the entry's
+`signature` under it. Only an entry with a `signature` is linkable; any other slug fails
+the build.
+`:::used` (`hooks/usedin.py`) lists every page that names the class, read at build time, and
+prints a sentence when none does.
 
 - **Put it where the class first becomes true**, not in a list at the chapter top.
 - **Do not restate the signature**: if aside and prose say it twice, one drifts.
