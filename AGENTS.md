@@ -21,6 +21,7 @@ A nested `AGENTS.md` is additive; the closest wins.
 | The research corpus | `research/AGENTS.md`, `research/pedagogy.md` | — |
 | Adding a book | `SHAPE.md`, `books/AGENTS.md`, `collection.yaml` | — |
 | Changing CI | `.github/AGENTS.md`, `scripts/check.sh` | — |
+| Writing or running a study notebook | `notebooks/AGENTS.md` | — |
 
 ## The chapter formula
 
@@ -111,6 +112,7 @@ matey or salesy. Targets and procedure: `write-textbook-prose`.
 | `tools/`, `tools/AGENTS.md` | every non-Python check and measurement |
 | `solvers/`, `solvers/AGENTS.md`, `solvers/ABI.md`, `solvers/otkd/AGENTS.md` | the numerical kernels, one ABI, the build |
 | `themes/`, `books/`, `books/AGENTS.md`, `books/gcse-maths/AGENTS.md`, `books/a-level-maths/AGENTS.md`, `books/gcse-physics/AGENTS.md`, `books/a-level-physics/AGENTS.md`, `books/ie-jc-maths/AGENTS.md`, `books/ie-lc-maths/AGENTS.md`, `books/ie-lc-applied-maths/AGENTS.md`, `books/ie-lc-physics/AGENTS.md`, `books/proofs/AGENTS.md`, `books/numerical-methods/AGENTS.md`, `books/maths-applied/AGENTS.md` | bundles; the books and their rules |
+| `notebooks/`, `notebooks/AGENTS.md` | marimo notebooks for learning the methods and the solver; own uv project |
 | `research/`, `research/AGENTS.md`, `scripts/`, `scripts/AGENTS.md`, `tests/`, `tests/AGENTS.md`, `deploy/`, `deploy/AGENTS.md`, `.github/`, `.github/AGENTS.md`, `.claude/`, `.serena/` | corpus, shell, tests, deploy, CI |
 
 ## Build and verify

@@ -1,0 +1,555 @@
+import marimo
+
+__generated_with = "0.26.1"
+app = marimo.App(width="medium")
+
+
+@app.cell
+def _():
+    import math
+
+    import altair as alt
+    import marimo as mo
+    import numpy as np
+    import polars as pl
+
+    import learn
+
+    return alt, learn, math, mo, np, pl
+
+
+@app.cell
+def _(learn, mo):
+    mo.vstack(
+        [
+            mo.md(r"""
+            # M01 — Error, tolerance and order of convergence
+
+            Every number a solver returns is wrong. The useful questions are how wrong, how fast
+            the error shrinks when you work harder, and when working harder stops helping. This
+            notebook answers them with the smallest possible example: the derivative of $e^x$ at
+            $x = 1$, whose exact value $e$ you know.
+
+            Book pages: *Error, and what a tolerance is* and *Convergence, and how to measure it*
+            in `books/numerical-methods`.
+            """),
+            learn.question(
+                "You approximate $f'(1)$ for $f(x) = e^x$ with a difference quotient and a step "
+                "$h$. Does a smaller $h$ always give a better answer?"
+            ),
+            learn.objectives(
+                [
+                    "say what machine epsilon bounds, and why relative error is the measure",
+                    "spot a cancellation and remove it by rewriting the formula",
+                    r"read the order $p$ off a convergence table, and say why halving $h$ "
+                    r"divides the error by $2^p$",
+                    "estimate the order and an improved answer with no exact solution (Richardson)",
+                    r"explain the round-off floor and find the best step $h \sim \epsilon^{1/(p+1)}$",
+                ],
+                before="Taylor series to the third term, and logarithms base 2.",
+            ),
+        ]
+    )
+
+
+@app.cell
+def _(learn):
+    shrink_q = learn.Question(
+        prompt="Try first: as $h$ goes from $10^{-1}$ down to $10^{-15}$, the error of the central difference",
+        options={
+            "falls, then rises again below some step": (
+                "Truncation error $Ch^2$ falls with $h$, but rounding contributes about "
+                "$\\epsilon/h$, which rises. Their sum is a V with its floor near $h = 10^{-5}$."
+            ),
+            "keeps falling all the way down": (
+                "That would be true in exact arithmetic. In doubles the numerator "
+                "$f(1+h) - f(1-h)$ is a cancellation divided by a tiny $h$."
+            ),
+            "stays the same once h is small": (
+                "It does not level off: below the best step it grows again, roughly like $1/h$."
+            ),
+        },
+        answer="falls, then rises again below some step",
+        revisit="m01 §5",
+    )
+    shrink_pred = learn.predict(shrink_q)
+    shrink_pred
+    return shrink_pred, shrink_q
+
+
+@app.cell
+def _(mo):
+    magnitude = mo.ui.slider(-20, 20, value=0, step=1, label="x = 10^k, k =")
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 1. Relative error and machine epsilon
+
+            Write the true value as $x$ and the computed value as $\hat x$. The absolute error
+            $|\hat x - x|$ is no verdict on its own: $10^{-8}$ is large next to $10^{-8}$ and
+            tiny next to $10^{8}$. The measure that travels is the **relative error**
+
+            $$
+            \frac{|\hat x - x|}{|x|}.
+            $$
+
+            A double keeps 53 binary digits. The gap between 1 and the next double is
+            $\epsilon = 2^{-52} \approx 2.2 \times 10^{-16}$, **machine epsilon**. Each
+            arithmetic operation returns the exact result rounded to a double, so it is within a
+            relative $\epsilon/2$ of the truth. The gap itself scales with the number: move the
+            slider and watch the absolute gap change while the relative gap stays put.
+            """),
+            magnitude,
+        ]
+    )
+    return (magnitude,)
+
+
+@app.cell
+def _(magnitude, mo, np):
+    _x = 10.0 ** magnitude.value
+    _gap = np.spacing(_x)
+    mo.md(
+        rf"""
+        | $x$ | gap to the next double | gap $/\,x$ |
+        |---|---|---|
+        | $10^{{{magnitude.value}}}$ | {_gap:.3e} | {_gap / _x:.3e} |
+
+        `0.1 + 0.2 == 0.3` is `{0.1 + 0.2 == 0.3}`: the two sides differ by
+        {abs(0.1 + 0.2 - 0.3):.2e}, one gap at 0.3. Neither 0.1 nor 0.2 is a double; each
+        was rounded on the way in. Compare floats with a relative tolerance, never with `==`.
+
+        **Conditioning.** Some problems amplify an input error whoever solves them. The
+        condition number $\kappa(x) = |x f'(x) / f(x)|$ is the factor: for $e^x$ it is $|x|$,
+        so at $x = 10$ an input rounded by $\epsilon$ gives an answer good to about
+        $10\epsilon$. That loss belongs to the question, not to the method.
+        """
+    )
+
+
+@app.cell
+def _(math, mo, np, pl):
+    _xs = np.logspace(-1, -16, 61)
+    _naive = np.sqrt(1 + _xs) - 1
+    _stable = _xs / (np.sqrt(1 + _xs) + 1)
+    _exact = np.array([math.expm1(0.5 * math.log1p(x)) for x in _xs])
+    cancel = pl.DataFrame(
+        {
+            "x": np.concatenate([_xs, _xs]),
+            "relative error": np.concatenate(
+                [np.abs(_naive - _exact) / _exact, np.abs(_stable - _exact) / _exact]
+            ).clip(1e-18, None),
+            "formula": ["√(1+x) − 1"] * len(_xs) + ["x / (√(1+x) + 1)"] * len(_xs),
+        }
+    )
+    mo.md(r"""
+    ## 2. Cancellation
+
+    Compute $\sqrt{1+x} - 1$ at $x = 10^{-16}$. The true value is about $5 \times 10^{-17}$.
+    But $1 + 10^{-16}$ rounds to exactly 1, its square root is 1, and the subtraction
+    returns 0. Each operand was accurate to $\epsilon$; their *difference* kept none of
+    their digits.
+
+    The cure is algebra, not more precision. Multiply by the conjugate:
+
+    $$
+    \sqrt{1+x} - 1 = \frac{x}{\sqrt{1+x} + 1}.
+    $$
+
+    The right side divides two numbers of size about 1 and $x$, with no subtraction of
+    nearly equal values. The chart compares both against an exact reference (`expm1` and
+    `log1p`, which are built for this). Points on the floor of the chart are exact.
+    """)
+    return (cancel,)
+
+
+@app.cell
+def _(alt, cancel, learn):
+    learn.style(
+        alt.Chart(cancel)
+        .mark_line(point=True)
+        .encode(
+            x=alt.X("x:Q", scale=alt.Scale(type="log", reverse=True), title="x"),
+            y=alt.Y("relative error:Q", scale=alt.Scale(type="log"), title="relative error"),
+            color="formula:N",
+        )
+    )
+
+
+@app.cell
+def _(learn, mo):
+    mo.vstack(
+        [
+            learn.watch_out(
+                "Reaching for higher precision when a subtraction loses digits.",
+                "Quad precision only moves the cliff from $x \\approx 10^{-16}$ to "
+                "$x \\approx 10^{-34}$; the rewritten formula has no cliff at all. Precision "
+                "delays a cancellation; algebra removes it.",
+                "the error of the naive form grows like $\\epsilon / x$; if halving $x$ doubles "
+                "the relative error, a cancellation is the cause.",
+            ),
+            learn.breaks(learn.bank.breaks("m01", 2)),
+        ]
+    )
+
+
+@app.cell
+def _(mo):
+    halvings = mo.ui.slider(3, 12, value=6, step=1, label="number of step sizes (h = 0.2, 0.1, …)")
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 3. Order of convergence
+
+            Write the error after a step $h$ as
+
+            $$
+            E(h) = C h^p + O(h^{p+1}).
+            $$
+
+            $p$ is the **order**; $C$ depends on the problem but not on $h$. Halving $h$
+            divides the leading term by $2^p$, so with errors at $h$ and $h/2$
+
+            $$
+            p \approx \log_2 \frac{E(h)}{E(h/2)}.
+            $$
+
+            Taylor's theorem gives the two classic orders. The forward difference
+            $\frac{f(x+h) - f(x)}{h} = f'(x) + \frac{h}{2} f''(x) + O(h^2)$ has $p = 1$. In the
+            central difference $\frac{f(x+h) - f(x-h)}{2h}$ the even terms cancel, leaving
+            $-\frac{h^2}{6} f'''(x)$, so $p = 2$. On log–log axes an error $C h^p$ is a straight
+            line of slope $p$.
+            """),
+            halvings,
+        ]
+    )
+    return (halvings,)
+
+
+@app.cell
+def _(halvings, math, pl):
+    _rows = []
+    for _k in range(halvings.value):
+        _h = 0.2 / 2**_k
+        _rows.append(
+            {
+                "h": _h,
+                "forward": abs((math.exp(1 + _h) - math.e) / _h - math.e),
+                "central": abs((math.exp(1 + _h) - math.exp(1 - _h)) / (2 * _h) - math.e),
+            }
+        )
+    table = pl.DataFrame(_rows).with_columns(
+        (pl.col("forward").shift(1) / pl.col("forward")).log(2).alias("forward order"),
+        (pl.col("central").shift(1) / pl.col("central")).log(2).alias("central order"),
+    )
+    return (table,)
+
+
+@app.cell
+def _(alt, learn, mo, table):
+    _long = table.select("h", "forward", "central").unpivot(
+        index="h", variable_name="method", value_name="error"
+    )
+    _chart = (
+        alt.Chart(_long)
+        .mark_line(point=True)
+        .encode(
+            x=alt.X("h:Q", scale=alt.Scale(type="log"), title="step h"),
+            y=alt.Y("error:Q", scale=alt.Scale(type="log"), title="|error|"),
+            color="method:N",
+        )
+    )
+    halve_q = learn.Question(
+        prompt="In the asymptotic region, halving $h$ divides the central-difference error by about",
+        options={
+            "4": "Order 2: the factor is $2^2$. The central order column settles at 2.00.",
+            "2": "That is the forward difference, order 1. The central one cancels the $h$ term.",
+            "8": "That would be order 3. The $h^2$ term survives in the central difference.",
+        },
+        answer="4",
+        revisit="m01 §3",
+    )
+    halve_pred = learn.predict(halve_q)
+    halve_chart = learn.style(_chart)
+    halve_pred
+    return halve_chart, halve_pred, halve_q
+
+
+@app.cell
+def _(halve_chart, halve_pred, halve_q, learn, mo, table):
+    learn.reveal(
+        halve_q,
+        halve_pred.value,
+        mo.vstack(
+            [
+                halve_chart,
+                mo.ui.table(table.to_dicts(), selection=None),
+                mo.md(
+                    "The first forward order is 1.05, not 1.00: at $h = 0.1$ the $h^2$ term is "
+                    "not yet negligible. That is the **pre-asymptotic** region, visible in one row."
+                ),
+            ]
+        ),
+    )
+
+
+@app.cell
+def _(learn):
+    learn.breaks(learn.bank.breaks("m01", 3))
+
+
+@app.cell
+def _(mo):
+    h_rich = mo.ui.slider(-4, -0.5, value=-0.7, step=0.1, label="log10 h for the coarsest of three runs")
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 4. Richardson: the order with no exact answer
+
+            In real work the exact answer is the thing you do not have, so $E(h)$ is unknown.
+            But differences of computed values carry the same leading term:
+            $f_h - f_{h/2} \approx C h^p (1 - 2^{-p})$. Three runs give
+
+            $$
+            p \approx \log_2 \frac{|f_h - f_{h/2}|}{|f_{h/2} - f_{h/4}|},
+            \qquad
+            f_0 \approx f_{h/2} + \frac{f_{h/2} - f_h}{2^p - 1}.
+            $$
+
+            The second formula **extrapolates**: it subtracts the estimated leading error and
+            gains an order for free. Move $h$: the estimate is good in the asymptotic region
+            and falls apart near round-off.
+            """),
+            h_rich,
+        ]
+    )
+    return (h_rich,)
+
+
+@app.cell
+def _(h_rich, math, mo):
+    _h = 10.0 ** h_rich.value
+    _f = [(math.exp(1 + s) - math.exp(1 - s)) / (2 * s) for s in (_h, _h / 2, _h / 4)]
+    _p = math.log2(abs(_f[0] - _f[1]) / abs(_f[1] - _f[2]))
+    _extrapolated = _f[1] + (_f[1] - _f[0]) / (2**_p - 1)
+    mo.md(
+        rf"""
+        | quantity | value |
+        |---|---|
+        | $f_h,\ f_{{h/2}},\ f_{{h/4}}$ | {_f[0]:.12f}, {_f[1]:.12f}, {_f[2]:.12f} |
+        | estimated order $p$ | **{_p:.3f}** |
+        | error of $f_{{h/2}}$ | {abs(_f[1] - math.e):.3e} |
+        | error of the extrapolated value | {abs(_extrapolated - math.e):.3e} |
+        """
+    )
+
+
+@app.cell
+def _(learn):
+    learn.breaks(learn.bank.breaks("m01", 4))
+
+
+@app.cell
+def _(math, np, pl):
+    _hs = np.logspace(-15, -0.5, 146)
+    _rows = []
+    for _h in _hs:
+        _rows.append({"h": _h, "method": "forward", "error": abs((math.exp(1 + _h) - math.e) / _h - math.e)})
+        _rows.append(
+            {"h": _h, "method": "central", "error": abs((math.exp(1 + _h) - math.exp(1 - _h)) / (2 * _h) - math.e)}
+        )
+    floor = pl.DataFrame(_rows).with_columns(pl.col("error").clip(1e-17, None))
+    return (floor,)
+
+
+@app.cell
+def _(alt, floor, learn, mo, np, pl, shrink_pred, shrink_q):
+    _eps = float(np.finfo(float).eps)
+    _marks = pl.DataFrame({"h": [_eps ** 0.5, _eps ** (1 / 3)], "method": ["forward", "central"]})
+    _chart = alt.Chart(floor).mark_line().encode(
+        x=alt.X("h:Q", scale=alt.Scale(type="log"), title="step h"),
+        y=alt.Y("error:Q", scale=alt.Scale(type="log"), title="|error|"),
+        color="method:N",
+    ) + alt.Chart(_marks).mark_rule(strokeDash=[4, 4]).encode(x="h:Q", color="method:N")
+    _best = floor.group_by("method").agg(pl.all().sort_by("error").first())
+    mo.vstack(
+        [
+            mo.md(rf"""
+            ## 5. The round-off floor
+
+            The difference quotient subtracts two nearly equal values and divides by $h$, so an
+            absolute rounding error of about $\epsilon$ in $f$ becomes about $\epsilon / h$ in the
+            result. The total error is roughly
+
+            $$
+            E(h) \approx C h^p + \frac{{\epsilon}}{{h}},
+            $$
+
+            which is smallest near $h^* \sim \epsilon^{{1/(p+1)}}$: about
+            {_eps ** 0.5:.1e} for the forward difference and {_eps ** (1 / 3):.1e} for the
+            central one (the dashed lines). Below $h^*$, working harder makes the answer worse.
+            """),
+            learn.reveal(
+                shrink_q,
+                shrink_pred.value,
+                mo.vstack(
+                    [
+                        learn.style(_chart),
+                        mo.md(
+                            "Measured best steps: "
+                            + ", ".join(
+                                f"{r['method']} $h = {r['h']:.1e}$ (error {r['error']:.1e})"
+                                for r in _best.sort("method").to_dicts()
+                            )
+                            + ". The central difference wins twice: a smaller error at every "
+                            "step, and a larger best step."
+                        ),
+                    ]
+                ),
+            ),
+        ]
+    )
+
+
+@app.cell
+def _(learn):
+    learn.breaks(learn.bank.breaks("m01", 5))
+
+
+@app.cell
+def _(learn, mo):
+    faded_a = learn.numeric(
+        "**Practice A (steps partly filled).** A method's errors at $h$ and $h/2$ are "
+        "$3.2 \\times 10^{-3}$ and $8.0 \\times 10^{-4}$. "
+        "Ratio $= 3.2 \\times 10^{-3} / 8.0 \\times 10^{-4} = \\;?$, then $p = \\log_2(\\text{ratio})$. "
+        "Enter $p$.",
+        step=0.01,
+    )
+    mo.vstack([mo.md("## Practice"), faded_a])
+    return (faded_a,)
+
+
+@app.cell
+def _(faded_a, learn, math):
+    learn.check(
+        faded_a.value,
+        answer=math.log2(3.2e-3 / 8.0e-4),
+        tolerance=0.05,
+        worked="Ratio $= 4$, so $p = \\log_2 4 = 2$: a second-order method.",
+    )
+
+
+@app.cell
+def _(learn, mo):
+    faded_b = learn.numeric(
+        "**Practice B (with a hint).** A first-order method ($p = 1$) gives $f_h = 2.7240$ and "
+        "$f_{h/2} = 2.7195$. Enter the Richardson-extrapolated value.",
+        step=0.0001,
+    )
+    mo.vstack(
+        [
+            faded_b,
+            learn.hint(
+                "Use $f_0 \\approx f_{h/2} + (f_{h/2} - f_h)/(2^p - 1)$.",
+                "With $p = 1$ the denominator is $1$, so you add the difference once more.",
+            ),
+        ]
+    )
+    return (faded_b,)
+
+
+@app.cell
+def _(faded_b, learn):
+    learn.check(
+        faded_b.value,
+        answer=2.7195 + (2.7195 - 2.7240) / (2**1 - 1),
+        tolerance=0.0002,
+        worked="$2.7195 + (2.7195 - 2.7240)/1 = 2.7150$. (For $e^x$ at 1 the truth is 2.71828; "
+        "these made-up runs were not that function.)",
+    )
+
+
+@app.cell
+def _(learn):
+    faded_c = learn.numeric(
+        "**Practice C (on your own).** Estimate $\\log_{10}$ of the best step for the "
+        "*forward* difference in double precision.",
+        step=0.01,
+    )
+    faded_c
+    return (faded_c,)
+
+
+@app.cell
+def _(faded_c, learn, math, np):
+    learn.check(
+        faded_c.value,
+        answer=math.log10(float(np.finfo(float).eps) ** 0.5),
+        tolerance=0.5,
+        worked="Order $p = 1$, so $h^* \\sim \\epsilon^{1/2} = (2.2 \\times 10^{-16})^{1/2} "
+        "\\approx 1.5 \\times 10^{-8}$, and $\\log_{10} h^* \\approx -7.8$. §5's chart finds "
+        "the measured best step at $10^{-8}$.",
+    )
+
+
+@app.cell
+def _(learn):
+    study_steps = [
+        "Run the method at three or more steps, each half the last",
+        "Compute the observed order from successive differences",
+        "Check the order has settled over at least two refinements",
+        "Extrapolate with the settled order",
+        "Stop refining before the round-off floor",
+    ]
+    study_prompt = "**Mixed practice.** Put the steps of a convergence study in order."
+    study_order = learn.ordering(study_prompt, study_steps)
+    study_order
+    return study_order, study_prompt, study_steps
+
+
+@app.cell
+def _(learn, study_order, study_prompt, study_steps):
+    learn.check_order(study_prompt, study_steps, study_order.value)
+
+
+@app.cell
+def _(learn, mo):
+    final = learn.quiz(learn.bank.questions("m01"))
+    mo.vstack([mo.md("## Check yourself (closed book)"), final])
+    return (final,)
+
+
+@app.cell
+def _(final, learn, mo):
+    mo.vstack(
+        [
+            learn.feedback(learn.bank.questions("m01"), final.value),
+            learn.takeaways(
+                [
+                    "Measure error relatively; one operation is good to about $\\epsilon/2$.",
+                    "A subtraction of nearly equal numbers loses digits: rewrite the formula.",
+                    "Order $p$ means halving $h$ divides the error by $2^p$; read it as a slope.",
+                    "Three runs give the order and an extrapolated answer, no exact value needed.",
+                    "Total error $\\approx Ch^p + \\epsilon/h$: the best step is near "
+                    "$\\epsilon^{1/(p+1)}$, and smaller is worse.",
+                ]
+            ),
+            learn.connection(
+                "Name one number you rely on that comes from a computation with a step or a "
+                "tolerance (a simulation, a spreadsheet, a solver). How would you check its order?"
+            ),
+            learn.answers(
+                {
+                    "Practice A": "$p = \\log_2 4 = 2$.",
+                    "Practice B": "$2.7150$.",
+                    "Practice C": "$\\log_{10} h^* \\approx -7.8$, from $h^* \\approx \\epsilon^{1/2}$.",
+                    "Mixed practice": "run, compute the order, check it settled, extrapolate, stop before round-off.",
+                }
+            ),
+            learn.derivations(learn.bank.derived("m01")),
+        ]
+    )
+
+
+if __name__ == "__main__":
+    app.run()
