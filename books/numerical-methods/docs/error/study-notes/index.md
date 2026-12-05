@@ -150,12 +150,6 @@ slider and watch the absolute gap change while the relative gap stays put.
 
 :::figure nb-m01-epsilon
 
-<!-- table:cards -->
-
-| $x$ | gap to the next double | gap $/\,x$ |
-|---|---|---|
-| $10^{0}$ | 2.220e-16 | 2.220e-16 |
-
 `0.1 + 0.2 == 0.3` is `False`: the two sides differ by
 5.55e-17, one gap at 0.3. Neither 0.1 nor 0.2 is a double; each
 was rounded on the way in. Compare floats with a relative tolerance, never with `==`.
@@ -478,15 +472,6 @@ gains an order for free. Move $h$: the estimate is good in the asymptotic region
 and falls apart near round-off.
 
 :::figure nb-m01-richardson
-
-<!-- table:cards -->
-
-| quantity | value |
-|---|---|
-| $f_h,\ f_{h/2},\ f_{h/4}$ | 2.736353888853, 2.722793104036, 2.719409226507 |
-| estimated order $p$ | **2.003** |
-| error of $f_{h/2}$ | 4.511e-03 |
-| error of the extrapolated value | 2.240e-06 |
 
 <details class="nb-breaks" markdown="1">
 <summary>When Richardson extrapolation breaks</summary>

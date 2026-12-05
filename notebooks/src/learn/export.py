@@ -18,6 +18,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import html as html_mod
 import importlib
@@ -691,9 +692,26 @@ class _Collector:
         )
 
 
-def _cell_uses_sliders(cell_fn: Any, slider_vars: set[str]) -> bool:
+def _strip_leading_table(md_text: str) -> str:
+    """Drop a leading Markdown pipe table from a slider-driven `mo.md` cell, keeping prose."""
+    lines = md_text.splitlines()
+    i = 0
+    while i < len(lines) and not lines[i].strip():
+        i += 1
+    if i + 1 < len(lines) and "|" in lines[i] and _TABLE_SEP_RE.match(lines[i + 1]):
+        i += 2
+        while i < len(lines) and "|" in lines[i]:
+            i += 1
+        return "\n".join(lines[i:]).strip()
+    return ""
+
+
+def _cell_uses_sliders(cell_impl: Any, slider_vars: set[str]) -> bool:
+    refs = getattr(cell_impl, "refs", None)
+    if refs is not None:
+        return bool(set(refs) & slider_vars)
     try:
-        sig = inspect.signature(cell_fn)
+        sig = inspect.signature(cell_impl)
     except (TypeError, ValueError):
         return False
     return bool(set(sig.parameters) & slider_vars)
@@ -857,7 +875,12 @@ def export_notebook(target: Target) -> str:
             if idx < len(cell_funcs):
                 fn = cell_funcs[idx].cell._cell  # type: ignore[attr-defined]
                 if _cell_uses_sliders(fn, slider_vars):
-                    # Reactive cell driven by replaced sliders: live :::figure handles it.
+                    # Reactive cell driven by replaced sliders: live :::figure handles
+                    # the visual/table, but preserve any standalone prose paragraphs.
+                    if isinstance(out, _Node) and out.kind == "md":
+                        prose = _strip_leading_table(_clean_md(out.data))
+                        if prose:
+                            rendered_blocks.append(prose)
                     continue
             text = collector.render_obj(out)
             if text.strip():
@@ -949,13 +972,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     selected = [TARGETS[i] for i in (args.ids or sorted(TARGETS))]
-    drift: list[str] = []
+    drift: list[tuple[str, str, str]] = []
     for target in selected:
         rendered = export_notebook(target)
         if args.check:
             current = target.output.read_text(encoding="utf-8") if target.output.is_file() else ""
             if current != rendered:
-                drift.append(str(target.output.relative_to(REPO)))
+                drift.append((str(target.output.relative_to(REPO)), current, rendered))
         else:
             target.output.parent.mkdir(parents=True, exist_ok=True)
             target.output.write_text(rendered, encoding="utf-8")
@@ -963,8 +986,20 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if drift:
         print("learn.export: compiled notebook pages out of sync:", file=sys.stderr)
-        for path in drift:
+        for path, current, rendered in drift:
             print(f"  {path}", file=sys.stderr)
+            diff_lines = list(
+                difflib.unified_diff(
+                    current.splitlines(),
+                    rendered.splitlines(),
+                    fromfile=f"disk:{path}",
+                    tofile=f"export:{path}",
+                    n=1,
+                    lineterm="",
+                )
+            )
+            for line in diff_lines[:40]:
+                print(f"    {line}", file=sys.stderr)
         print("Run: uv run --project notebooks python -m learn.export", file=sys.stderr)
         return 1
     return 0
