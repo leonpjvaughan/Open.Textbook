@@ -1,6 +1,9 @@
+import ast
+import warnings
+
 import pytest
 
-from tests.rules import ROOT, notebooks, violations
+from tests.rules import ROOT, _latex_string_violations, notebooks, violations
 
 
 def test_there_are_notebooks_to_check():
@@ -10,6 +13,18 @@ def test_there_are_notebooks_to_check():
 @pytest.mark.parametrize("path", notebooks(), ids=lambda p: p.name)
 def test_notebook_obeys_the_rules(path):
     assert violations(path.read_text(encoding="utf-8")) == []
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "src" / "learn" / "bank").glob("[ms]*.py")), ids=lambda p: p.name)
+def test_bank_has_no_latex_escape_defects(path):
+    source = path.read_text(encoding="utf-8")
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", SyntaxWarning)
+        tree = ast.parse(source)
+        compile(tree, str(path), "exec")
+    assert not caught, [f"line {w.lineno}: {w.message}" for w in caught]
+    found = [v for node in ast.walk(tree) if isinstance(node, ast.Constant) for v in _latex_string_violations(node)]
+    assert found == []
 
 
 @pytest.mark.parametrize(
@@ -24,6 +39,11 @@ def test_notebook_obeys_the_rules(path):
         "learn.Question(prompt='p', options={'once $h$ is small': 'why'}, answer='x')",
         "def long():\n" + "\n".join("    x = 1" for _ in range(25)),
         "@app.cell\ndef _(mo):\n    mo.md('a heading marimo never shows')\n    mo.vstack([])\n",
+        r'x = r"double backslash $\\mathrm{wc}$"',
+        'x = "$4 \\times 10^{-6}$"',
+        'x = "$\\delta$ invalid escape"',
+        'learn.setting("Find $x$.", ("$x$", "\\\\mathbb{R}", "stray dollar"))',
+        'x = "error is $1.5e-06$"',
     ],
 )
 def test_rules_catch_each_violation(snippet):

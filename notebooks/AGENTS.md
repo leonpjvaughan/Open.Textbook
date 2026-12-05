@@ -26,10 +26,17 @@ editable path dependency, so a notebook always runs the solver as it is on this 
 1. Title, `learn.question(...)`, `learn.objectives(..., before=...)`.
 2. Try first: one `learn.predict(...)` on the driving question, revealed where it is answered.
 3. Warm-up: `learn.quiz(learn.bank.warmup("<id>"))` + `learn.feedback`, except the first.
-4. Numbered sections `## 1. …`: concrete case before notation, every formula derived in a
-   line or two, one interactive control the learner moves, a predict → reveal where the result
-   is surprising, `learn.source(...)` or `learn.source_file(...)` when real code implements it.
-   Each section that teaches a method closes with `learn.breaks(learn.bank.breaks("<id>", k))`.
+4. Numbered sections `## 1. …`, each opening with
+   `learn.setting(problem, *symbols, connects=..., notes=...)`: the section's problem stated
+   formally (given …, find … such that …) and every set, map and symbol it uses, with units,
+   before any prediction or practice. Every section passes `connects` (a nested fold explaining
+   how the spaces, maps, unknowns and units link together) and, where symbols are composite,
+   non-obvious or easily confused, `notes` (a second nested fold with per-symbol folds). A
+   setting defines and links notation; it never states a result a later prediction asks for.
+   Then a concrete case, every formula derived in a line or two, one interactive control the
+   learner moves, a predict → reveal where the result is surprising, `learn.source(...)` or
+   `learn.source_file(...)` when real code implements it. Each section that teaches a method
+   closes with `learn.breaks(learn.bank.breaks("<id>", k))`.
 5. At least one `learn.watch_out(error, contrast, check)`.
 6. Practice: three `learn.numeric` + `learn.check` items, faded (steps partly filled; with
    `learn.hint`; bare). `check`'s `answer=` is **computed in the cell**, never typed.

@@ -102,16 +102,58 @@ def _(learn, warm):
 
 
 @app.cell
-def _(mo, np, sl):
+def _(learn, mo, np, sl):
     _A = np.array([[4.0, 1.0], [1.0, 3.0]])
     _P, _L, _U = sl.lu(_A)
     _x = sl.lu_solve(sl.lu_factor(_A), np.array([1.0, 2.0]))
     size = mo.ui.slider(2, 400, value=50, step=1, label="matrix size n")
     mo.vstack(
         [
-            mo.md(rf"""
+            mo.md(r"""
             ## 1. Gaussian elimination is LU
-
+            """),
+            learn.setting(
+                r"Given a nonsingular $A \in \mathbb{R}^{n \times n}$ whose pivots are all nonzero "
+                r"(no row swaps) and $b \in \mathbb{R}^{n}$, find a unit lower-triangular $L$ and an "
+                r"upper-triangular $U$ with $A = LU$, then $x \in \mathbb{R}^{n}$ with $Ax = b$ by "
+                r"solving $Ly = b$ and $Ux = y$; count the multiply-adds as a function of $n$.",
+                ("n", r"\{2, 3, \dots, 400\}", "the number of unknowns, set by the slider"),
+                ("A", r"\mathbb{R}^{n \times n}", r"the matrix, nonsingular; the example is $\begin{pmatrix} 4 & 1 \\ 1 & 3 \end{pmatrix}$"),
+                (r"b,\ x", r"\mathbb{R}^{n}", r"the right-hand side (data) and the solution (unknown); the example has $b = (1, 2)$"),
+                ("L", r"\mathbb{R}^{n \times n}", r"unit lower-triangular: ones on the diagonal, the multipliers $\ell_{ik}$ below it"),
+                ("U", r"\mathbb{R}^{n \times n}", r"upper-triangular: the rows left after elimination; $u_{kk}$ is the $k$-th pivot"),
+                (r"\ell_{ik}", r"\mathbb{R}", r"the multiplier that clears entry $(i, k)$ at step $k$, for $i > k$: that entry over the pivot $u_{kk}$"),
+                ("k", r"\{1, \dots, n - 1\}", "the elimination step: column $k$ is cleared below the diagonal"),
+                ("y", r"\mathbb{R}^{n}", r"the intermediate vector of the forward sweep, $y = L^{-1} b$"),
+                connects=r"The data are a nonsingular matrix $A \in \mathbb{R}^{n \times n}$ and right-hand "
+                r"side $b \in \mathbb{R}^{n}$; the unknown is $x \in \mathbb{R}^{n}$ satisfying $Ax = b$. "
+                r"Elimination at steps $k = 1, \dots, n - 1$ clears below-diagonal entries using multipliers "
+                r"$\ell_{ik}$ to factorise $A = LU$ into a unit lower-triangular $L$ and an upper-triangular "
+                r"$U$. That factorisation turns the linear solve into two triangular sweeps: forward "
+                r"substitution solves $Ly = b$ for the intermediate vector $y \in \mathbb{R}^{n}$, and back "
+                r"substitution solves $Ux = y$ for $x$. All quantities in the example are dimensionless; "
+                r"when units are present, $L$ is dimensionless, $U$ shares the units of $A$, and $y$ shares "
+                r"those of $b$.",
+                notes={
+                    r"$L$ and $U$ — triangular factors": r"$L$ is unit lower-triangular: every diagonal entry "
+                    r"is $1$, every entry above the diagonal is $0$, and the subdiagonal entry $(i, k)$ holds "
+                    r"the multiplier $\ell_{ik}$. $U$ is upper-triangular, with zeros below the diagonal and "
+                    r"the pivots $u_{kk}$ on it; the no-swap assumption here requires every $u_{kk} \ne 0$.",
+                    r"$\ell_{ik}$ — elimination multiplier": r"Defined only for $i > k$ at step $k$: it is "
+                    r"the current entry in row $i$, column $k$ divided by the pivot $u_{kk}$ of that step. Do "
+                    r"not confuse $\ell_{ik}$ with the original matrix entry $a_{ik}$, because earlier steps "
+                    r"$1, \dots, k - 1$ have already updated row $i$.",
+                    r"$y$ — intermediate vector, not a coordinate": r"In the two-step solve $Ly = b$ then "
+                    r"$Ux = y$, $y = L^{-1}b \in \mathbb{R}^{n}$ is the right-hand side after forward "
+                    r"elimination. In the $2 \times 2$ scalar equations written below, the two components of "
+                    r"$x$ are also called $x$ and $y$, which is distinct from this vector $y$.",
+                    r"$A$ nonsingular and zero-free pivots": r"Nonsingularity guarantees a unique solution "
+                    r"$x = A^{-1}b$, but $A = LU$ without row swaps is a stronger requirement: every leading "
+                    r"principal submatrix must be nonsingular so no pivot $u_{kk}$ vanishes. Section 2 removes "
+                    r"that restriction with row permutations.",
+                },
+            ),
+            mo.md(rf"""
             Take the book's system $4x + y = 1$, $x + 3y = 2$. Subtract $\tfrac14$ of row 1
             from row 2: the second row becomes $\tfrac{{11}}{{4}}y = \tfrac74$. Keep the
             multiplier $\ell_{{21}} = \tfrac14$ and the reduced rows, and you have
@@ -235,13 +277,57 @@ def _():
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     tiny = mo.ui.slider(-20, -1, value=-4, step=1, label="pivot δ = 10^k, k =")
     mo.vstack(
         [
             mo.md(r"""
             ## 2. Partial pivoting
-
+            """),
+            learn.setting(
+                r"Given $\delta \in (0, 1)$, the matrix $A(\delta)$ and $b$ below, find $x \in \mathbb{R}^{2}$ "
+                r"with $A(\delta)x = b$ in double precision, by elimination without a row swap and by "
+                r"elimination with partial pivoting ($PA = LU$); compare each computed $\hat x$ with $x$.",
+                (r"\delta", r"\{10^{-20}, \dots, 10^{-1}\}", r"the (1, 1) entry, the first pivot without a swap; the slider sets $\delta = 10^{k}$"),
+                (r"A(\delta)", r"\mathbb{R}^{2 \times 2}", r"$\begin{pmatrix} \delta & 1 \\ 1 & 1 \end{pmatrix}$, nonsingular for $\delta \ne 1$"),
+                ("b", r"\mathbb{R}^{2}", r"the data, $(1, 2)$"),
+                (r"x,\ \hat x", r"\mathbb{R}^{2}", "the exact solution and the computed one"),
+                ("P", r"\{0, 1\}^{2 \times 2}", "a permutation matrix: the row swaps partial pivoting chooses"),
+                (r"L,\ U", r"\mathbb{R}^{2 \times 2}", r"the triangular factors, as in §1; $u_{22}$ is the second pivot"),
+                (r"y_2", r"\mathbb{R}", "the second entry of the forward sweep's $y$"),
+                (r"\kappa_\infty(A)", r"[1, \infty)", r"$\lVert A \rVert_\infty \lVert A^{-1} \rVert_\infty$, with $\lVert \cdot \rVert_\infty$ the largest absolute row sum"),
+                (r"\rho", r"\mathbb{R}_{>0}", r"the growth factor $\max_{ij} \lvert u_{ij} \rvert / \max_{ij} \lvert a_{ij} \rvert$"),
+                (r"\epsilon", r"\mathbb{R}_{>0}", r"machine epsilon for doubles, $2^{-52} \approx 2.2 \times 10^{-16}$"),
+                connects=r"Choosing $\delta \in (0, 1)$ via the slider fixes the dimensionless matrix "
+                r"$A(\delta) \in \mathbb{R}^{2 \times 2}$, which together with $b = (1, 2) \in \mathbb{R}^{2}$ "
+                r"defines the exact solution $x \in \mathbb{R}^{2}$ of $A(\delta)x = b$. Elimination without "
+                r"swaps and elimination with partial pivoting ($PA = LU$, where $P$ records row swaps) each "
+                r"produce triangular factors $L, U$, a forward-sweep entry $y_2$, and a floating-point "
+                r"solution $\hat x \in \mathbb{R}^{2}$ computed in double precision (spacing scale "
+                r"$\epsilon$). Comparing $\hat x$ against $x$ alongside $\kappa_\infty(A)$ and the growth "
+                r"factor $\rho$ separates how sensitive the linear system is from how much intermediate "
+                r"numbers grow during factorisation.",
+                notes={
+                    r"$P$ — permutation matrix": r"A matrix in $\{0, 1\}^{2 \times 2}$ with exactly one $1$ "
+                    r"in each row and column, formed by reordering the rows of the identity matrix. "
+                    r"Multiplying on the left ($PA = LU$) reorders the equations before elimination, so the "
+                    r"same permutation must be applied to the right-hand side ($Ly = Pb$); $P^{\mathsf T} = P^{-1}$.",
+                    r"$\kappa_\infty(A)$ — infinity-norm condition number": r"Defined as "
+                    r"$\lVert A \rVert_\infty \lVert A^{-1} \rVert_\infty \ge 1$, where the matrix "
+                    r"$\infty$-norm is the maximum absolute row sum $\max_i \sum_j \lvert a_{ij} \rvert$. It "
+                    r"is a property of $A(\delta)$ alone, independent of whether rows are swapped, and is "
+                    r"dimensionless.",
+                    r"$\rho$ — growth factor": r"The dimensionless ratio "
+                    r"$\max_{ij} \lvert u_{ij} \rvert / \max_{ij} \lvert a_{ij} \rvert$ comparing the largest "
+                    r"entry created in $U$ with the largest entry of $A$. Unlike $\kappa_\infty(A)$, it "
+                    r"depends on the pivoting strategy and measures element amplification inside elimination.",
+                    r"$\delta$ vs $\epsilon$ — two small parameters": r"$\delta = 10^{k}$ is the configurable "
+                    r"$(1, 1)$ entry of $A(\delta)$, whereas $\epsilon = 2^{-52} \approx 2.2 \times 10^{-16}$ "
+                    r"is the fixed double-precision unit spacing at $1$. The slider lets $\delta$ cross "
+                    r"$\epsilon$ so you can compare behaviour on both sides of floating-point precision.",
+                },
+            ),
+            mo.md(r"""
             Solve
 
             $$
@@ -418,13 +504,62 @@ def _(Fraction, exact_gap, exact_solve, np, pl, sl):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     order = mo.ui.slider(2, 12, value=8, step=1, label="Hilbert order n")
     mo.vstack(
         [
             mo.md(r"""
             ## 3. The condition number: a small residual is not a small error
-
+            """),
+            learn.setting(
+                r"Given a nonsingular $A \in \mathbb{R}^{n \times n}$, data $b \in \mathbb{R}^{n} \setminus \{0\}$ "
+                r"and a computed $\hat x \in \mathbb{R}^{n}$, bound the relative error "
+                r"$\lVert \hat x - x \rVert / \lVert x \rVert$ of $\hat x$ against $x = A^{-1}b$ by a "
+                r"quantity computable from $\hat x$; then measure both on the Hilbert matrices $H_n$.",
+                ("n", r"\{2, 3, \dots, 12\}", "the order, set by the slider"),
+                ("A", r"\mathbb{R}^{n \times n}", "the matrix, nonsingular"),
+                (r"b,\ x", r"\mathbb{R}^{n}", r"the data and the exact solution $x = A^{-1}b$, not computable"),
+                (r"\hat x", r"\mathbb{R}^{n}", "the solution the solver returned"),
+                ("r", r"\mathbb{R}^{n}", r"the residual $b - A\hat x$, computable"),
+                (r"\lVert \cdot \rVert", r"\mathbb{R}^{n} \to [0, \infty)", r"a vector norm, and on matrices the norm it induces, $\lVert A \rVert = \max_{v \ne 0} \lVert Av \rVert / \lVert v \rVert$; the table uses the 2-norm"),
+                (r"\kappa(A)", r"[1, \infty)", r"the condition number $\lVert A \rVert\,\lVert A^{-1} \rVert$; $\kappa_2$ in the 2-norm"),
+                (r"\sigma_{\max},\ \sigma_{\min}", r"(0, \infty)", r"the largest and smallest singular values of $A$"),
+                (r"H_n", r"\mathbb{R}^{n \times n}", r"the Hilbert matrix, $(H_n)_{ij} = 1/(i + j - 1)$ for $i, j \in \{1, \dots, n\}$; symmetric positive definite"),
+                (r"\mathbf 1", r"\mathbb{R}^{n}", r"the vector of ones; the test takes $b = H_n \mathbf 1$, rounded to doubles"),
+                (r"\epsilon", r"\mathbb{R}_{>0}", r"machine epsilon for doubles, $2^{-52} \approx 2.2 \times 10^{-16}$"),
+                connects=r"Given a nonsingular matrix $A \in \mathbb{R}^{n \times n}$ and nonzero data "
+                r"$b \in \mathbb{R}^{n}$, a solver returns $\hat x \in \mathbb{R}^{n}$ in place of the "
+                r"unknown exact solution $x = A^{-1}b$. From $\hat x$ alone you can compute the residual "
+                r"$r = b - A\hat x \in \mathbb{R}^{n}$, and an induced matrix norm $\lVert \cdot \rVert$ "
+                r"together with $\kappa(A) = \lVert A \rVert \lVert A^{-1} \rVert$ links the computable "
+                r"relative residual $\lVert r \rVert / \lVert b \rVert$ to the uncomputable relative error "
+                r"$\lVert \hat x - x \rVert / \lVert x \rVert$. The experiment evaluates both ratios on the "
+                r"dimensionless Hilbert family $H_n$ with $b = H_n \mathbf 1$ as the order $n$ varies from "
+                r"$2$ to $12$.",
+                notes={
+                    r"$r$ vs $x - \hat x$ — residual against error": r"The residual $r = b - A\hat x$ lives "
+                    r"in the data space (same units as $b$) and can always be computed once $\hat x$ is known. "
+                    r"The error $x - \hat x$ lives in the solution space (same units as $x$) and cannot be "
+                    r"computed without knowing $x$; they are linked by $r = A(x - \hat x)$.",
+                    r"$\lVert \cdot \rVert$ — vector norm and induced matrix norm": r"The same notation "
+                    r"denotes a norm on $\mathbb{R}^{n}$ and its operator norm "
+                    r"$\lVert A \rVert = \max_{v \ne 0} \lVert Av \rVert / \lVert v \rVert$ on "
+                    r"$\mathbb{R}^{n \times n}$, ensuring submultiplicativity "
+                    r"$\lVert Av \rVert \le \lVert A \rVert \lVert v \rVert$. In the 2-norm, "
+                    r"$\lVert A \rVert_2 = \sigma_{\max}$ and $\lVert A^{-1} \rVert_2 = 1 / \sigma_{\min}$.",
+                    r"$\kappa(A)$ and $\sigma_{\max}, \sigma_{\min}$ — condition number": r"$\kappa(A) = "
+                    r"\lVert A \rVert \lVert A^{-1} \rVert \in [1, \infty)$ is dimensionless and depends on "
+                    r"the chosen norm, with $\kappa_2(A) = \sigma_{\max} / \sigma_{\min}$ in the 2-norm. "
+                    r"Because $A$ is nonsingular, $\sigma_{\min} > 0$, so $\kappa_2(A)$ is finite, though it "
+                    r"can be arbitrarily large.",
+                    r"$H_n$ and $\mathbf 1$ — the Hilbert test family": r"$(H_n)_{ij} = 1 / (i + j - 1)$ uses "
+                    r"1-based indices $i, j \in \{1, \dots, n\}$, giving a symmetric positive definite matrix "
+                    r"whose entries are exact rationals that mostly round when stored as doubles. Taking "
+                    r"$b = H_n \mathbf 1$ in doubles means the exact solution of the stored floating-point "
+                    r"system already differs slightly from $\mathbf 1$.",
+                },
+            ),
+            mo.md(r"""
             Let $x$ solve $Ax = b$ and let $\hat x$ be what came back. The **residual**
             $r = b - A\hat x$ is computable; the **error** $x - \hat x$ is not, since it needs
             $x$. Subtract $A\hat x = b - r$ from $Ax = b$:
@@ -528,13 +663,67 @@ def _(hilbert, learn, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     order4 = mo.ui.slider(2, 12, value=10, step=1, label="Hilbert order n")
     mo.vstack(
         [
             mo.md(r"""
             ## 4. Backward stability
-
+            """),
+            learn.setting(
+                r"Given a nonsingular $A \in \mathbb{R}^{n \times n}$, $b \in \mathbb{R}^{n} \setminus \{0\}$ "
+                r"and a computed $\hat x \in \mathbb{R}^{n} \setminus \{0\}$, find the smallest relative "
+                r"perturbation $(\Delta A, \Delta b)$ of the data for which $\hat x$ is an exact solution, and "
+                r"relate it to the forward error $\lVert \hat x - x \rVert / \lVert x \rVert$; compare an LU solve "
+                r"with $\hat x = \mathrm{inv}(A)\,b$ on $H_n$.",
+                ("n", r"\{2, 3, \dots, 12\}", "the order, set by the slider"),
+                (r"A,\ b", r"\mathbb{R}^{n \times n},\ \mathbb{R}^{n}", "the data, as in §3"),
+                (r"x,\ \hat x", r"\mathbb{R}^{n}", r"the exact solution $A^{-1}b$ and the computed one"),
+                ("r", r"\mathbb{R}^{n}", r"the residual $b - A\hat x$"),
+                (r"\Delta A,\ \Delta b", r"\mathbb{R}^{n \times n},\ \mathbb{R}^{n}", r"perturbations of the data with $(A + \Delta A)\hat x = b + \Delta b$"),
+                (r"\varepsilon", r"[0, \infty)", r"a relative size: $\lVert \Delta A \rVert \le \varepsilon \lVert A \rVert$ and $\lVert \Delta b \rVert \le \varepsilon \lVert b \rVert$"),
+                (r"\eta(\hat x)", r"[0, \infty)", r"the backward error: the least such $\varepsilon$"),
+                (r"\kappa(A)", r"[1, \infty)", r"$\lVert A \rVert\,\lVert A^{-1} \rVert$, the 2-norm in the table"),
+                (r"\mathrm{fl}", r"\mathbb{R} \to \mathbb{F}", r"rounding to the nearest double; $\mathbb{F} \subset \mathbb{R}$ is the set of doubles"),
+                (r"\delta", r"\mathbb{R}", r"the relative rounding error of one operation, $\lvert \delta \rvert \le \epsilon / 2$"),
+                (r"H_n", r"\mathbb{R}^{n \times n}", r"the Hilbert matrix of §3, with $b = H_n \mathbf 1$"),
+                (r"\epsilon", r"\mathbb{R}_{>0}", r"machine epsilon for doubles, $2^{-52}$; not the $\varepsilon$ above"),
+                connects=r"Given the linear system $Ax = b$ and a nonzero computed solution "
+                r"$\hat x \in \mathbb{R}^{n}$, backward error analysis asks for perturbations "
+                r"$(\Delta A, \Delta b) \in \mathbb{R}^{n \times n} \times \mathbb{R}^{n}$ so that "
+                r"$(A + \Delta A)\hat x = b + \Delta b$ holds exactly. Measuring their relative size by "
+                r"$\varepsilon \ge 0$ yields the backward error $\eta(\hat x)$ as the smallest admissible "
+                r"$\varepsilon$, computed directly from the residual $r = b - A\hat x$ and norms of $A$, "
+                r"$b$, and $\hat x$. Combining the algorithm-owned $\eta(\hat x)$ with the problem-owned "
+                r"$\kappa(A)$ bounds the forward error $\lVert \hat x - x \rVert / \lVert x \rVert$, which "
+                r"the experiment compares for `solve` and `inv(A) @ b` on the dimensionless family $H_n$.",
+                notes={
+                    r"$\varepsilon$ vs $\epsilon$ — perturbation bound against machine epsilon": r"$\varepsilon \ge 0$ "
+                    r"is a dummy variable ranging over candidate relative perturbation sizes such that "
+                    r"$\lVert \Delta A \rVert \le \varepsilon \lVert A \rVert$ and "
+                    r"$\lVert \Delta b \rVert \le \varepsilon \lVert b \rVert$. $\epsilon = 2^{-52}$ is the "
+                    r"fixed double-precision machine epsilon; an algorithm is backward stable when "
+                    r"$\eta(\hat x)$ stays a modest multiple of $\epsilon$.",
+                    r"$\eta(\hat x)$ — backward error": r"Defined as the minimum feasible $\varepsilon$ over "
+                    r"all $(\Delta A, \Delta b)$ making $\hat x$ an exact solution; it is dimensionless and "
+                    r"requires $\hat x \ne 0$ (and $b \ne 0$ for relative scaling). Do not confuse "
+                    r"$\eta(\hat x)$ with the relative residual $\lVert r \rVert / \lVert b \rVert$, which "
+                    r"only perturbs $b$ and omits the $\lVert A \rVert \lVert \hat x \rVert$ term in the "
+                    r"denominator.",
+                    r"$\Delta A$ and $\Delta b$ — data perturbations": r"$\Delta A \in \mathbb{R}^{n \times n}$ "
+                    r"carries the units of $A$ and $\Delta b \in \mathbb{R}^{n}$ carries the units of $b$, so "
+                    r"the ratios $\lVert \Delta A \rVert / \lVert A \rVert$ and "
+                    r"$\lVert \Delta b \rVert / \lVert b \rVert$ are dimensionless. They are a "
+                    r"thought-experiment device: they need not be the actual rounding errors made during "
+                    r"execution.",
+                    r"$\mathrm{fl}$ and $\delta$ — floating-point rounding model": r"$\mathrm{fl} : \mathbb{R} \to \mathbb{F}$ "
+                    r"rounds a real number to its nearest IEEE 754 double in $\mathbb{F} \subset \mathbb{R}$, "
+                    r"satisfying $\mathrm{fl}(z) = z(1 + \delta)$ with $\lvert \delta \rvert \le \epsilon / 2$ "
+                    r"(away from overflow and underflow). This $\delta$ is a per-operation rounding error, "
+                    r"not the $(1, 1)$ pivot of §2.",
+                },
+            ),
+            mo.md(r"""
             §3 split the error into two factors. The algorithm owns $\|r\|/\|b\|$, the problem
             owns $\kappa$. Make the algorithm's share precise: the **backward error** of
             $\hat x$ is the smallest relative change to the data that $\hat x$ solves exactly.
@@ -648,13 +837,69 @@ def _(np, pl, sl):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     degree = mo.ui.slider(1, 15, value=6, step=1, label="polynomial degree d")
     mo.vstack(
         [
             mo.md(r"""
             ## 5. Least squares: normal equations against QR
-
+            """),
+            learn.setting(
+                r"Given $A \in \mathbb{R}^{m \times (d+1)}$ with $m > d + 1$ and full column rank, and "
+                r"$b \in \mathbb{R}^{m}$, find $x^* = \arg\min_{x \in \mathbb{R}^{d+1}} \lVert Ax - b \rVert_2$, "
+                r"once through the normal equations and once through $A = QR$; compare each computed "
+                r"$\hat x$ with $x^*$.",
+                ("m", r"\mathbb{N}", r"the number of data points, $m = 50$"),
+                ("d", r"\{1, 2, \dots, 15\}", "the polynomial degree, set by the slider"),
+                (r"t_i", r"[0, 1]", r"the sample points, equally spaced, $i \in \{1, \dots, m\}$"),
+                ("A", r"\mathbb{R}^{m \times (d+1)}", r"the Vandermonde matrix $A_{ij} = t_i^{\,j}$, $j \in \{0, \dots, d\}$; full column rank"),
+                ("b", r"\mathbb{R}^{m}", r"the data, $b = A\mathbf 1$, so the fit is exact"),
+                (r"x,\ x^*,\ \hat x", r"\mathbb{R}^{d+1}", r"the coefficients, the minimiser ($x^* = \mathbf 1$) and a computed one"),
+                (r"A^{\mathsf T}A", r"\mathbb{R}^{(d+1) \times (d+1)}", "the Gram matrix of the normal equations, symmetric positive definite"),
+                ("Q", r"\mathbb{R}^{m \times (d+1)}", r"orthonormal columns, $Q^{\mathsf T}Q = I$"),
+                ("R", r"\mathbb{R}^{(d+1) \times (d+1)}", "upper-triangular and nonsingular"),
+                ("U", r"\mathbb{R}^{m \times (d+1)}", r"orthonormal columns: the left factor of the thin SVD $A = U\Sigma V^{\mathsf T}$"),
+                (r"\Sigma,\ V", r"\mathbb{R}^{(d+1) \times (d+1)}", r"$\Sigma = \mathrm{diag}(\sigma_1, \dots, \sigma_{d+1})$ with $\sigma_1 \ge \dots \ge \sigma_{d+1} > 0$; $V$ orthogonal"),
+                (r"\kappa(\cdot)", r"[1, \infty)", r"the 2-norm condition number $\sigma_{\max} / \sigma_{\min}$ of a matrix of full column rank"),
+                (r"\theta", r"[0, \pi/2]", r"the angle between $b$ and the range of $A$; here $\theta = 0$"),
+                (r"\epsilon", r"\mathbb{R}_{>0}", r"machine epsilon for doubles, $2^{-52}$"),
+                connects=r"Sampling $m = 50$ points $t_i \in [0, 1]$ and choosing a degree "
+                r"$d \in \{1, \dots, 15\}$ builds the tall Vandermonde matrix "
+                r"$A \in \mathbb{R}^{m \times (d+1)}$ of full column rank, which maps polynomial "
+                r"coefficients $x \in \mathbb{R}^{d+1}$ to fitted values $Ax \in \mathbb{R}^{m}$. With data "
+                r"$b = A\mathbf 1 \in \mathbb{R}^{m}$, the exact minimiser of $\lVert Ax - b \rVert_2$ is "
+                r"$x^* = \mathbf 1$ (angle $\theta = 0$). Two factorisations produce computed coefficients "
+                r"$\hat x \in \mathbb{R}^{d+1}$: forming the square Gram matrix $A^{\mathsf T}A$ for the "
+                r"normal equations, or factorising $A = QR$ directly; the thin SVD $A = U\Sigma V^{\mathsf T}$ "
+                r"defines $\kappa(\cdot)$ for comparing their conditioning in double precision ($\epsilon$). "
+                r"All quantities are dimensionless.",
+                notes={
+                    r"$A$ — Vandermonde matrix of degree $d$": r"Has shape $m \times (d + 1)$ because a "
+                    r"degree-$d$ polynomial $c_0 + c_1 t + \dots + c_d t^d$ has $d + 1$ coefficients, indexed "
+                    r"$j \in \{0, \dots, d\}$ with $A_{ij} = t_i^{\,j}$. Because the $m = 50$ nodes $t_i$ are "
+                    r"distinct and $m > d + 1$, $A$ has full column rank $d + 1$.",
+                    r"$Q$ and $R$ — thin QR factors": r"$Q \in \mathbb{R}^{m \times (d+1)}$ is rectangular "
+                    r"with orthonormal columns, so $Q^{\mathsf T}Q = I_{d+1}$ (whereas $QQ^{\mathsf T}$ is "
+                    r"the $m \times m$ orthogonal projector onto the column space of $A$, not $I_m$). "
+                    r"$R \in \mathbb{R}^{(d+1) \times (d+1)}$ is square, upper-triangular, and nonsingular "
+                    r"whenever $A$ has full column rank.",
+                    r"$U$, $\Sigma$, $V$ — thin SVD of a tall matrix": r"Like $Q$, "
+                    r"$U \in \mathbb{R}^{m \times (d+1)}$ has orthonormal columns ($U^{\mathsf T}U = I_{d+1}$), "
+                    r"while $\Sigma = \mathrm{diag}(\sigma_1, \dots, \sigma_{d+1})$ and "
+                    r"$V \in \mathbb{R}^{(d+1) \times (d+1)}$ are square with $V^{\mathsf T}V = VV^{\mathsf T} = I_{d+1}$. "
+                    r"Do not confuse this $U$ with the upper-triangular factor $U$ of LU in §§1–2.",
+                    r"$\kappa(\cdot)$ for a rectangular matrix": r"For a tall matrix $A$ of full column rank, "
+                    r"$A^{-1}$ does not exist, so $\kappa_2(A)$ is defined via the singular values as "
+                    r"$\sigma_{\max} / \sigma_{\min} = \sigma_1 / \sigma_{d+1} \in [1, \infty)$. For a square "
+                    r"SPD matrix such as $A^{\mathsf T}A$, this agrees with "
+                    r"$\lVert \cdot \rVert_2 \lVert (\cdot)^{-1} \rVert_2$.",
+                    r"$\theta$ — residual angle": r"The angle in $[0, \pi/2]$ between $b$ and its projection "
+                    r"$Ax^*$ onto the column space of $A$, satisfying "
+                    r"$\sin\theta = \lVert b - Ax^* \rVert_2 / \lVert b \rVert_2$ (when $b \ne 0$). Setting "
+                    r"$b = A\mathbf 1$ makes $\theta = 0$ so the experiment isolates zero-residual behaviour.",
+                },
+            ),
+            mo.md(r"""
             Fit a polynomial of degree $d$ to 50 points $t_i$ in $[0, 1]$: the matrix
             $A_{ij} = t_i^{\,j}$ is $50 \times (d+1)$, more rules than unknowns, so solve
             $\min_x \|Ax - b\|_2$. To isolate the algorithms, take $b = A\mathbf 1$: the fit is
@@ -774,14 +1019,67 @@ def _(fits, learn, ls_chart, ls_pred, ls_q, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     gap = mo.ui.slider(-16, 0, value=-4, step=0.5, label="t = 10^k, k =")
     copy_row = mo.ui.checkbox(label="add a fourth rule: a copy of row 1")
     mo.vstack(
         [
             mo.md(r"""
             ## 6. The SVD shows rank
-
+            """),
+            learn.setting(
+                r"Given $A \in \mathbb{R}^{m \times n}$ and a tolerance $\mathrm{rtol} > 0$, find the "
+                r"numerical rank, the number of singular values $\sigma_i > \mathrm{rtol}\,\sigma_1$, and the left "
+                r"singular vectors of the discarded $\sigma_i$, which name the dependent rows; apply it to "
+                r"the constraint Jacobian $J(t)$, with and without a copied row.",
+                (r"m,\ n", r"\mathbb{N}", r"rows (rules) and columns (unknowns); here $n = 3$ and $m \in \{3, 4\}$"),
+                (r"A,\ J(t)", r"\mathbb{R}^{m \times n}", r"a general matrix, and the example $\begin{pmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 1 & 1 & t \end{pmatrix}$, with $(1, 0, 0)$ appended as row 4 when the box is ticked"),
+                ("t", r"\{10^{-16}, 10^{-15.5}, \dots, 1\}", r"how far row 3 is from the sum of rows 1 and 2; the slider sets $t = 10^{k}$"),
+                (r"U,\ V", r"O(m),\ O(n)", r"orthogonal matrices of left and right singular vectors, $A = U\Sigma V^{\mathsf T}$"),
+                (r"\Sigma", r"\mathbb{R}^{m \times n}", r"zero except $\Sigma_{ii} = \sigma_i$"),
+                (r"\sigma_i", r"[0, \infty)", r"the singular values, $\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_{\min(m, n)}$"),
+                (r"\kappa_2", r"[1, \infty]", r"$\sigma_1 / \sigma_n$ for $m \ge n$; infinite when $\sigma_n = 0$"),
+                (r"\mathrm{rtol}", r"(0, 1)", r"the relative threshold; otkd uses $10^{-10}$"),
+                (r"\operatorname{rank}", r"\{0, \dots, \min(m, n)\}", "the number of singular values above the threshold"),
+                (r"w", r"\mathbb{R}^{m}", r"a left singular vector for a discarded $\sigma_i$: $w^{\mathsf T}A \approx 0$, and its nonzero entries are the rows in the dependence"),
+                connects=r"Given any matrix $A \in \mathbb{R}^{m \times n}$ — here the constraint Jacobian "
+                r"$J(t)$ with $n = 3$ unknowns and $m \in \{3, 4\}$ rows controlled by $t$ and the "
+                r"duplicate-row toggle — the full SVD $A = U\Sigma V^{\mathsf T}$ separates orthogonal row "
+                r"and column bases $U \in O(m)$, $V \in O(n)$ from the ordered singular values "
+                r"$\sigma_1 \ge \dots \ge \sigma_{\min(m, n)} \ge 0$ in $\Sigma$. Comparing each $\sigma_i$ "
+                r"against the relative cutoff $\mathrm{rtol}\,\sigma_1$ yields the numerical "
+                r"$\operatorname{rank}$, while $\kappa_2 = \sigma_1 / \sigma_n$ measures conditioning when "
+                r"$m \ge n$. Any discarded singular value comes with a left singular vector "
+                r"$w \in \mathbb{R}^{m}$ (a column of $U$) whose nonzero components identify the dependent "
+                r"rows; all entries in the example are dimensionless.",
+                notes={
+                    r"$U \in O(m)$ and $V \in O(n)$ — full SVD orthogonal factors": r"$O(m)$ is the group of "
+                    r"square $m \times m$ orthogonal matrices ($U^{\mathsf T}U = UU^{\mathsf T} = I_m$), and "
+                    r"likewise $V \in O(n)$. Unlike the thin SVD of §5, the full SVD keeps all $m$ columns of "
+                    r"$U$ even when $m > n$, because the extra columns span the left null space where "
+                    r"redundant-row dependencies live.",
+                    r"$\Sigma$ and $\sigma_i$ — rectangular diagonal matrix and singular values": r"$\Sigma \in \mathbb{R}^{m \times n}$ "
+                    r"has the same shape as $A$, holding $\sigma_1 \ge \sigma_2 \ge \dots \ge \sigma_{\min(m, n)} \ge 0$ "
+                    r"on its main diagonal and zeros elsewhere. Zero singular values are allowed here (unlike "
+                    r"§5's full-rank case), signalling exact rank deficiency.",
+                    r"$\kappa_2 \in [1, \infty]$ — extended condition number": r"Defined as $\sigma_1 / \sigma_n$ "
+                    r"for $m \ge n$, with the convention $\kappa_2 = \infty$ when $\sigma_n = 0$ (and "
+                    r"$\sigma_1 > 0$). It differs from the truncated ratio "
+                    r"$\sigma_1 / \sigma_{\operatorname{rank}}$ computed after discarding singular values "
+                    r"below $\mathrm{rtol}\,\sigma_1$.",
+                    r"$\mathrm{rtol}$ and $\operatorname{rank}$ — numerical rank": r"Exact algebraic rank "
+                    r"jumps discontinuously at $\sigma_i = 0$, whereas floating-point rounding turns exact "
+                    r"zeros into tiny nonzero numbers. Numerical rank counts $\sigma_i > \mathrm{rtol}\,\sigma_1$ "
+                    r"using a dimensionless relative threshold (otkd sets $\mathrm{rtol} = 10^{-10}$), so "
+                    r"scaling $A$ by any nonzero constant leaves the rank unchanged.",
+                    r"$w$ — left singular vector for a discarded $\sigma_i$": r"A unit column of $U$ paired "
+                    r"with a singular value $\sigma_i \le \mathrm{rtol}\,\sigma_1$, or with one of the extra "
+                    r"$m - n$ zero rows of $\Sigma$ when $m > n$. Since $w^{\mathsf T}A = \sigma_i v_i^{\mathsf T}$, "
+                    r"the linear combination $\sum_{j=1}^{m} w_j A_{j,:}$ is near zero, so the nonzero entries "
+                    r"of $w$ pinpoint the rows involved in the dependence.",
+                },
+            ),
+            mo.md(r"""
             Every matrix factors as $A = U\Sigma V^\top$ with orthogonal $U, V$ and
             $\sigma_1 \ge \sigma_2 \ge \dots \ge 0$ on the diagonal of $\Sigma$. Two facts make
             it the diagnostic of last resort. $\kappa_2 = \sigma_1/\sigma_n$, so §3's

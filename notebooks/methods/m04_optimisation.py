@@ -143,13 +143,67 @@ def _(alt, learn, np, pl):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     kappa1 = mo.ui.slider(1, 50, value=10, step=1, label="condition number κ = λmax / λmin")
     mo.vstack(
         [
             mo.md(r"""
             ## 1. A minimum is a linear solve
-
+            """),
+            learn.setting(
+                r"Given a symmetric positive definite $A \in \mathbb{R}^{n \times n}$ and $b \in \mathbb{R}^{n}$, "
+                r"find $x^* = \arg\min_{x \in \mathbb{R}^{n}} f(x)$ for the quadratic $f$ below, and relate "
+                r"$f(x) - f(x^*)$, $\nabla f(x)$ and the shape of the level sets of $f$ to $A$.",
+                ("n", r"\mathbb{N}", r"the number of unknowns; the picture has $n = 2$"),
+                ("A", r"\mathbb{R}^{n \times n}", r"symmetric positive definite (SPD): $A = A^{\mathsf T}$ and $v^{\mathsf T}Av > 0$ for $v \ne 0$"),
+                ("b", r"\mathbb{R}^{n}", "the data"),
+                ("f", r"\mathbb{R}^{n} \to \mathbb{R}", r"$f(x) = \tfrac12 x^{\mathsf T}Ax - b^{\mathsf T}x$"),
+                (r"\nabla f,\ \nabla^2 f", r"\mathbb{R}^{n} \to \mathbb{R}^{n},\ \mathbb{R}^{n \times n}", "the gradient map and the (constant) Hessian"),
+                (r"x,\ x^*", r"\mathbb{R}^{n}", "a point and the minimiser (the unknown)"),
+                (r"x_0", r"\mathbb{R}^{2}", r"the start in the picture, $x^* + (-1.5, 0.8)$ with $x^* = (1, 1)$"),
+                ("e", r"\mathbb{R}^{n}", r"the error $x - x^*$"),
+                ("r", r"\mathbb{R}^{n}", r"the residual $b - Ax$"),
+                (r"\lVert \cdot \rVert_A", r"\mathbb{R}^{n} \to [0, \infty)", r"the $A$-norm, $\lVert v \rVert_A = \sqrt{v^{\mathsf T}Av}$"),
+                (r"\lambda_i,\ v_i", r"(0, \infty),\ \mathbb{R}^{n}", r"the eigenvalues of $A$ and orthonormal eigenvectors, $Av_i = \lambda_i v_i$"),
+                (r"\kappa", r"[1, \infty)", r"the condition number $\lambda_{\max} / \lambda_{\min}$; the slider sets it in $\{1, \dots, 50\}$"),
+                ("c", r"(0, \infty)", r"a level: the level set is $\{x : f(x) - f(x^*) = c\}$"),
+                connects=r"Given an SPD matrix $A \in \mathbb{R}^{n \times n}$ and data $b \in \mathbb{R}^{n}$, "
+                r"the quadratic $f : \mathbb{R}^{n} \to \mathbb{R}$ defines both a minimisation problem for "
+                r"$x^* \in \mathbb{R}^{n}$ and a linear system through its gradient "
+                r"$\nabla f : \mathbb{R}^{n} \to \mathbb{R}^{n}$ and constant Hessian "
+                r"$\nabla^2 f \in \mathbb{R}^{n \times n}$. Measuring any point $x \in \mathbb{R}^{n}$ "
+                r"against $x^*$ defines the error $e = x - x^*$ and residual $r = b - Ax$, while $A$ itself "
+                r"induces the energy norm $\lVert \cdot \rVert_A$ and eigenpairs $(\lambda_i, v_i)$ whose "
+                r"extreme ratio is $\kappa$. Setting a level $c > 0$ traces the bowl's level set around "
+                r"$x^*$, which the $n = 2$ plot draws from $x_0$ as the slider varies $\kappa$; all "
+                r"quantities are dimensionless.",
+                notes={
+                    r"$A$ SPD — symmetric positive definite": r"Symmetry ($A = A^{\mathsf T}$) guarantees "
+                    r"real eigenvalues $\lambda_i$ and a complete orthonormal basis of eigenvectors $v_i$. "
+                    r"Positive definiteness ($v^{\mathsf T}Av > 0$ for every $v \ne 0$) guarantees every "
+                    r"$\lambda_i > 0$, making $A$ invertible and $f$ strictly convex with a unique global "
+                    r"minimiser.",
+                    r"$\nabla f$ and $\nabla^2 f$ — gradient and Hessian": r"$\nabla f(x) \in \mathbb{R}^{n}$ "
+                    r"is the vector of first partial derivatives $(\partial f / \partial x_j)$, pointing in "
+                    r"the direction of steepest ascent of $f$. $\nabla^2 f \in \mathbb{R}^{n \times n}$ is "
+                    r"the symmetric matrix of second partial derivatives $(\partial^2 f / \partial x_i \partial x_j)$, "
+                    r"which is constant across $\mathbb{R}^{n}$ for a quadratic.",
+                    r"$e$ vs $r$ — error against residual": r"The error $e = x - x^*$ measures displacement "
+                    r"from the unknown minimiser, whereas the residual $r = b - Ax$ measures how far $x$ "
+                    r"misses the equation $Ax = b$. Notice the sign: $r = b - Ax = -\nabla f(x)$, so the "
+                    r"downhill direction $-\nabla f(x)$ equals $+r$.",
+                    r"$\lVert \cdot \rVert_A$ — the $A$-norm": r"Defined by "
+                    r"$\lVert v \rVert_A = \sqrt{v^{\mathsf T}Av}$ for $v \in \mathbb{R}^{n}$; positive "
+                    r"definiteness of $A$ is exactly what makes this a valid norm (strictly positive for "
+                    r"$v \ne 0$). It weights each eigenvector component by $\sqrt{\lambda_i}$, unlike the "
+                    r"Euclidean 2-norm which weights every direction equally.",
+                    r"$\kappa$ and $c$ — condition number and level sets": r"Because $A$ is SPD, its singular "
+                    r"values equal its eigenvalues, so $\kappa = \lambda_{\max} / \lambda_{\min}$ is "
+                    r"identical to M03's 2-norm condition number $\kappa_2(A)$. Each $c > 0$ selects a single "
+                    r"contour $\{x \in \mathbb{R}^{n} : f(x) - f(x^*) = c\}$ around $x^*$.",
+                },
+            ),
+            mo.md(r"""
             Take $A$ symmetric positive definite (SPD) and
             $f(x) = \tfrac12 x^{\mathsf T} A x - b^{\mathsf T} x$. Its gradient and Hessian are
 
@@ -262,7 +316,51 @@ def _(learn, mo):
         [
             mo.md(r"""
             ## 2. Gradient descent and the step window
-
+            """),
+            learn.setting(
+                r"Given $f(x) = \tfrac12 x^{\mathsf T}Ax - b^{\mathsf T}x$ with $A$ SPD, a start $x_0$ and a "
+                r"fixed step $t > 0$, find the set of $t$ for which the iterates $x_{k+1} = x_k - t\,\nabla f(x_k)$ "
+                r"converge to $x^*$ from every $x_0$, and the error factor per step as a function of $t$.",
+                ("n", r"\mathbb{N}", r"the number of unknowns; the example has $n = 2$"),
+                (r"A,\ b", r"\mathbb{R}^{n \times n},\ \mathbb{R}^{n}", r"SPD matrix and data, as in §1; the example is $A = \mathrm{diag}(10, 2)$, $b = 0$, so in coordinates $f(x, y) = 5x^2 + y^2$"),
+                (r"\nabla f", r"\mathbb{R}^{n} \to \mathbb{R}^{n}", r"the gradient, $\nabla f(x) = Ax - b$"),
+                ("t", r"(0, \infty)", r"the fixed step length; the slider sets it in $[0.01, 0.25]$"),
+                ("k", r"\mathbb{N}_0", "the iteration count"),
+                (r"x_k,\ x^*", r"\mathbb{R}^{n}", r"the $k$-th iterate and the minimiser; the example starts at $x_0 = (1, 1)$"),
+                (r"e_k", r"\mathbb{R}^{n}", r"the error $x_k - x^*$"),
+                ("I", r"\mathbb{R}^{n \times n}", "the identity"),
+                (r"\lambda_i", r"(0, \infty)", r"the eigenvalues of $A$, with $\lambda_{\min}$ and $\lambda_{\max}$ the extremes"),
+                (r"v_i", r"\mathbb{R}^{n}", r"orthonormal eigenvectors, $Av_i = \lambda_i v_i$: the modes of the error"),
+                connects=r"Starting from $x_0 \in \mathbb{R}^{n}$ on the SPD quadratic defined by "
+                r"$A \in \mathbb{R}^{n \times n}$ and $b \in \mathbb{R}^{n}$, fixed-step gradient descent "
+                r"applies the update $x_{k+1} = x_k - t\,\nabla f(x_k)$ for $k \in \mathbb{N}_0$ using a "
+                r"single scalar step length $t > 0$. Subtracting the minimiser $x^*$ turns that recurrence "
+                r"into a linear map on the errors $e_k = x_k - x^*$ involving $I$, $t$, and $A$. Expanding "
+                r"$e_k$ in the orthonormal eigenvectors $v_i$ decouples the update into scalar recurrences "
+                r"controlled by the eigenvalues $\lambda_i \in [\lambda_{\min}, \lambda_{\max}]$, which "
+                r"determines both which values of $t$ converge and the per-step error factor. All "
+                r"quantities are dimensionless.",
+                notes={
+                    r"$t$ — fixed step length": r"A constant positive scalar reused at every iteration $k$, "
+                    r"independent of the current point $x_k$. Because $x_{k+1} = x_k - t\,\nabla f(x_k)$ adds "
+                    r"$-t\,\nabla f(x_k)$ to $x_k$, if $A$ carries units (such as stiffness), $t$ carries the "
+                    r"reciprocal units of $A$ so $tA$ is dimensionless.",
+                    r"$x_k$ vs $x, y$ — iterate vectors against coordinates": r"Subscripts "
+                    r"$k \in \mathbb{N}_0 = \{0, 1, 2, \dots\}$ index iterations, so $x_k \in \mathbb{R}^{n}$ "
+                    r"is a full vector and $e_k = x_k - x^*$ is its error vector. In the $n = 2$ example "
+                    r"$f(x, y) = 5x^2 + y^2$, the unsubscripted letters $x$ and $y$ denote the two scalar "
+                    r"coordinates of a point.",
+                    r"$(\lambda_i, v_i)$ — error modes": r"Because $A$ is symmetric positive definite, its "
+                    r"eigenvectors $v_1, \dots, v_n$ form an orthonormal basis of $\mathbb{R}^{n}$ with "
+                    r"positive eigenvalues $\lambda_1, \dots, \lambda_n$. Writing $e_k$ in this basis "
+                    r"separates the iteration into $n$ independent scalar components (modes), with "
+                    r"$\lambda_{\min}$ the softest curvature and $\lambda_{\max}$ the stiffest.",
+                    r"$I$ — identity matrix": r"The $n \times n$ identity in $\mathbb{R}^{n \times n}$, which "
+                    r"leaves every eigenvector $v_i$ unchanged ($Iv_i = v_i$). It pairs with $-tA$ when "
+                    r"rewriting the vector update $e_{k+1} = e_k - tAe_k$ as a single matrix product.",
+                },
+            ),
+            mo.md(r"""
             Gradient descent takes $x_{k+1} = x_k - t\,\nabla f(x_k)$ with a fixed step $t$.
             Subtract the fixed point $x^* = x^* - t\,\nabla f(x^*)$ and use $\nabla f = Ae$:
 
@@ -364,13 +462,60 @@ def _(learn, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     kappa3 = mo.ui.slider(2, 200, value=20, step=1, label="κ for the run below")
     mo.vstack(
         [
             mo.md(r"""
             ## 3. Conditioning sets the speed
-
+            """),
+            learn.setting(
+                r"Given $f(x) = \tfrac12 x^{\mathsf T}Ax - b^{\mathsf T}x$ with $A$ SPD of condition number "
+                r"$\kappa$, find the worst-case factor by which steepest descent reduces the "
+                r"error per step, at the best fixed step and with an exact line search, and the number of steps "
+                r"$N$ that reduces $\lVert e \rVert_A$ by a factor $1/\varepsilon$.",
+                (r"A,\ b", r"\mathbb{R}^{n \times n},\ \mathbb{R}^{n}", r"SPD matrix and data, as in §1; the runs use $A = \mathrm{diag}(\kappa, 1)$, $b = 0$"),
+                (r"\lambda_{\min},\ \lambda_{\max}", r"(0, \infty)", r"the extreme eigenvalues of $A$"),
+                (r"\kappa", r"[1, \infty)", r"$\lambda_{\max} / \lambda_{\min}$; the slider sets it in $\{2, \dots, 200\}$"),
+                (r"t^*", r"(0, \infty)", "the fixed step that minimises the worst factor over all modes (§2)"),
+                (r"x_k,\ x^*", r"\mathbb{R}^{n}", r"the $k$-th iterate and the minimiser"),
+                (r"e_k", r"\mathbb{R}^{n}", r"the error $x_k - x^*$"),
+                (r"g_k", r"\mathbb{R}^{n}", r"the gradient $\nabla f(x_k) = Ax_k - b$"),
+                (r"t_k", r"(0, \infty)", r"the exact line-search step, $t_k = \arg\min_{t > 0} f(x_k - t g_k)$"),
+                (r"\lVert \cdot \rVert_A", r"\mathbb{R}^{n} \to [0, \infty)", r"the $A$-norm, $\sqrt{v^{\mathsf T}Av}$"),
+                (r"\varepsilon", r"(0, 1)", r"the target: stop once $\lVert e_N \rVert_A \le \varepsilon \lVert e_0 \rVert_A$; the try-first question uses $10^{-6}$"),
+                ("N", r"\mathbb{N}", "the number of steps to reach the target"),
+                connects=r"For an SPD quadratic defined by $A \in \mathbb{R}^{n \times n}$ and "
+                r"$b \in \mathbb{R}^{n}$, the extreme eigenvalues $\lambda_{\min}, \lambda_{\max} > 0$ set "
+                r"the condition number $\kappa = \lambda_{\max} / \lambda_{\min}$ (varied by the slider on "
+                r"$A = \mathrm{diag}(\kappa, 1)$). At each iterate $x_k \in \mathbb{R}^{n}$ with gradient "
+                r"$g_k = \nabla f(x_k)$, steepest descent moves along $-g_k$ either with the optimal fixed "
+                r"step $t^*$ from §2 or with a step-dependent exact line-search length $t_k > 0$. Measuring "
+                r"the error $e_k = x_k - x^*$ in the $A$-norm $\lVert \cdot \rVert_A$ lets us link $\kappa$ "
+                r"to the worst-case contraction factor per step and to the step count $N$ needed to meet the "
+                r"relative target $\varepsilon \in (0, 1)$; all quantities are dimensionless.",
+                notes={
+                    r"$t^*$ vs $t_k$ — best fixed step against exact line search": r"$t^* > 0$ is a single "
+                    r"constant chosen once from the extreme eigenvalues of $A$ and held fixed for every step. "
+                    r"$t_k > 0$ is recomputed at every iteration $k$ by minimising the one-dimensional "
+                    r"function $t \mapsto f(x_k - t g_k)$ along the current gradient $g_k$, requiring no "
+                    r"advance knowledge of $\lambda_{\min}$ or $\lambda_{\max}$.",
+                    r"$g_k$ — gradient at iterate $k$": r"Shorthand for $\nabla f(x_k) = Ax_k - b \in \mathbb{R}^{n}$, "
+                    r"which equals $Ae_k$ and is minus the residual $r_k$ of §1. The subscript $k$ marks the "
+                    r"iteration, not a vector component.",
+                    r"$\lVert \cdot \rVert_A$ — why the $A$-norm is measured": r"Because "
+                    r"$f(x_k) - f(x^*) = \tfrac12 \lVert e_k \rVert_A^2$, reducing $\lVert e_k \rVert_A$ is "
+                    r"equivalent to reducing the objective value $f(x_k)$. Every step of exact line search "
+                    r"decreases $f$, so $\lVert e_k \rVert_A$ decreases monotonically even when the Euclidean "
+                    r"error $\lVert e_k \rVert_2$ may not.",
+                    r"$\varepsilon$ and $N$ — stopping target and step count": r"$\varepsilon \in (0, 1)$ is "
+                    r"a user-chosen dimensionless reduction factor "
+                    r"($\lVert e_N \rVert_A \le \varepsilon \lVert e_0 \rVert_A$), not machine epsilon "
+                    r"$\epsilon$ from M03. $N \in \mathbb{N}$ is the smallest iteration index at which that "
+                    r"reduction is achieved.",
+                },
+            ),
+            mo.md(r"""
             At the best fixed step the worst factor is
 
             $$
@@ -508,7 +653,63 @@ def _(learn, mo):
         [
             mo.md(r"""
             ## 4. Conjugate gradients
-
+            """),
+            learn.setting(
+                r"Given an SPD $A \in \mathbb{R}^{n \times n}$, $b \in \mathbb{R}^{n}$ and $x_0$, find iterates "
+                r"$x_k \in x_0 + \mathcal{K}_k$ that minimise $f$ over that affine space, with $A$-conjugate "
+                r"directions $p_k$; bound the number of steps to the exact answer and the error "
+                r"$\lVert e_k \rVert_A / \lVert e_0 \rVert_A$ after $k$ steps.",
+                (r"A,\ b", r"\mathbb{R}^{n \times n},\ \mathbb{R}^{n}", r"SPD matrix and data, $f(x) = \tfrac12 x^{\mathsf T}Ax - b^{\mathsf T}x$ as in §1; the runs take $A = T$ and the constant load $b = h^2\mathbf 1$"),
+                (r"x_k,\ e_k", r"\mathbb{R}^{n}", r"the $k$-th iterate and its error $x_k - x^*$, from $x_0 = 0$ in the runs"),
+                (r"r_k", r"\mathbb{R}^{n}", r"the residual $b - Ax_k = -\nabla f(x_k)$"),
+                (r"p_k", r"\mathbb{R}^{n}", r"the search directions, $A$-conjugate: $p_i^{\mathsf T}Ap_j = 0$ for $i \ne j$"),
+                (r"\alpha_k,\ \beta_k", r"\mathbb{R}", r"the step length along $p_k$ and the weight of $p_k$ in $p_{k+1}$"),
+                (r"\mathcal{K}_k", r"\text{subspace of } \mathbb{R}^{n}", r"the Krylov space $\operatorname{span}\{r_0, Ar_0, \dots, A^{k-1}r_0\}$"),
+                (r"P_k", r"\mathbb{R}[\lambda]", r"a real polynomial of degree at most $k$ with $P_k(0) = 1$"),
+                ("m", r"\{1, \dots, n\}", r"the number of distinct eigenvalues of $A$ whose eigenvectors $e_0$ has a component along"),
+                (r"\lambda_{\min},\ \lambda_{\max},\ \kappa", r"(0, \infty),\ (0, \infty),\ [1, \infty)", r"the extreme eigenvalues of $A$ and $\kappa = \lambda_{\max} / \lambda_{\min}$"),
+                ("N", r"\{8, 16, 32, 64\}", r"the number of cells, set by the menu; $h = 1/(N - 1)$ is the grid spacing"),
+                ("T", r"\mathbb{R}^{n \times n}", r"the Poisson matrix, tridiagonal with $2$ on the diagonal and $-1$ beside it, $n = N - 2$; SPD"),
+                (r"\tau", r"(0, 1)", r"the stopping tolerance $\lVert r_k \rVert_2 / \lVert b \rVert_2 \le \tau$; the runs use $\tau = 10^{-9}$"),
+                connects=r"Given an SPD matrix $A \in \mathbb{R}^{n \times n}$, right-hand side "
+                r"$b \in \mathbb{R}^{n}$, and start $x_0$, conjugate gradients updates iterates $x_k$, "
+                r"residuals $r_k = b - Ax_k$, and $A$-conjugate search directions $p_k$ using scalar weights "
+                r"$\alpha_k, \beta_k \in \mathbb{R}$. Each $x_k$ minimises $f$ over the affine Krylov space "
+                r"$x_0 + \mathcal{K}_k$, which links the error $e_k = x_k - x^*$ to degree-$k$ polynomials "
+                r"$P_k \in \mathbb{R}[\lambda]$ evaluated at $A$, and hence to both the active-eigenvalue "
+                r"count $m$ and the condition number $\kappa = \lambda_{\max} / \lambda_{\min}$. The test "
+                r"runs apply this on the $N$-cell Poisson matrix $T$ with $n = N - 2$ unknowns and "
+                r"$b = h^2 \mathbf 1$ until the relative residual falls to $\tau = 10^{-9}$; all quantities "
+                r"are dimensionless.",
+                notes={
+                    r"$p_k$ and $A$-conjugacy": r"Two nonzero vectors $p_i, p_j \in \mathbb{R}^{n}$ are "
+                    r"$A$-conjugate (or $A$-orthogonal) when $p_i^{\mathsf T} A p_j = 0$, meaning they are "
+                    r"orthogonal in the inner product $\langle u, v \rangle_A = u^{\mathsf T}Av$ that induces "
+                    r"$\lVert \cdot \rVert_A$. Do not confuse this with Euclidean orthogonality "
+                    r"$p_i^{\mathsf T} p_j = 0$.",
+                    r"$\mathcal{K}_k$ — Krylov subspace": r"$\mathcal{K}_k = \operatorname{span}\{r_0, Ar_0, \dots, A^{k-1}r_0\} \subseteq \mathbb{R}^{n}$ "
+                    r"grows by at most one dimension per step as $k$ increases. Since every vector in "
+                    r"$\mathcal{K}_k$ is a degree-$(k-1)$ polynomial in $A$ applied to $r_0$, minimising over "
+                    r"$x_0 + \mathcal{K}_k$ restricts $e_k$ to the form $P_k(A)e_0$ with $P_k(0) = 1$.",
+                    r"$P_k \in \mathbb{R}[\lambda]$ and $m$ — polynomial space and active eigenvalues": r"$\mathbb{R}[\lambda]$ "
+                    r"denotes the ring of real polynomials in one scalar variable $\lambda$; the constraint "
+                    r"$P_k(0) = 1$ fixes the constant term so $P_k(A)e_0$ stays compatible with "
+                    r"$x_k - x_0 \in \mathcal{K}_k$. The integer $m \in \{1, \dots, n\}$ counts only the "
+                    r"distinct eigenvalues of $A$ whose eigenvectors have a nonzero projection in $e_0$, so "
+                    r"$m$ can be strictly less than $n$.",
+                    r"$\alpha_k$ and $\beta_k$ — step length and direction weight": r"$\alpha_k$ scales how "
+                    r"far $x_k$ moves along $p_k$ (exact line search along $p_k$), while $\beta_k$ blends the "
+                    r"previous direction $p_k$ into the new residual $r_{k+1}$ to keep $p_{k+1}$ $A$-conjugate "
+                    r"to earlier directions. Only $\alpha_k$ carries the reciprocal units of $A$ when $A$ is "
+                    r"dimensional; $\beta_k$ is always dimensionless.",
+                    r"$N$, $n$, $h$, and $T$ — the 1D Poisson test grid": r"A grid of $N \in \{8, 16, 32, 64\}$ "
+                    r"cells with two fixed boundary nodes leaves $n = N - 2$ interior unknowns spaced by "
+                    r"$h = 1 / (N - 1)$. The matrix $T \in \mathbb{R}^{n \times n}$ has $2$ on its main "
+                    r"diagonal and $-1$ on its first off-diagonals; it is symmetric positive definite and "
+                    r"sparse.",
+                },
+            ),
+            mo.md(r"""
             Steepest descent forgets: a later step can undo progress along an earlier direction.
             Choose instead directions that are **$A$-conjugate**, $p_i^{\mathsf T} A p_j = 0$ for
             $i \ne j$. Then an exact line search along $p_k$ leaves the error's components along
@@ -626,7 +827,7 @@ def _(learn, mo):
 
 
 @app.cell
-def _(math, mo, np):
+def _(learn, math, mo, np):
     def _parts(p):
         D = np.array([[1.0, 3.0], [1.0, -3.0], [-1.0, 0.0]])
         e = np.exp(D @ p - 0.1)
@@ -652,7 +853,67 @@ def _(math, mo, np):
         [
             mo.md(r"""
             ## 5. Newton and Gauss–Newton
-
+            """),
+            learn.setting(
+                r"Given a twice continuously differentiable $f: \mathbb{R}^{n} \to \mathbb{R}$ with a local "
+                r"minimiser $x^*$ at which $\nabla^2 f(x^*)$ is positive definite, and a start $x_0$, find "
+                r"$x^*$ by Newton steps $H_k s_k = -g_k$ and measure the order of convergence. Then, for "
+                r"$f = \tfrac12 \lVert r \rVert_2^2$ with a residual map $r: \mathbb{R}^{n} \to \mathbb{R}^{m}$, "
+                r"$m > n$, whose Jacobian has full column rank, find $x^*$ by Gauss–Newton steps "
+                r"$J_k^{\mathsf T}J_k\, s_k = -J_k^{\mathsf T}r(x_k)$.",
+                (r"n,\ m", r"\mathbb{N}", r"unknowns and residuals; the examples have $n = 2$ and $m = 9$"),
+                ("f", r"\mathbb{R}^{n} \to \mathbb{R}", r"the objective, twice continuously differentiable; Newton's example is $e^{x+3y-0.1} + e^{x-3y-0.1} + e^{-x-0.1}$ from $(2, 0.5)$, and the warning uses Rosenbrock's $(1 - x)^2 + 100(y - x^2)^2$ from $(-1.2, 1)$"),
+                (r"x_k,\ x^*", r"\mathbb{R}^{n}", r"the $k$-th iterate and the minimiser"),
+                (r"g_k,\ H_k", r"\mathbb{R}^{n},\ \mathbb{R}^{n \times n}", r"the gradient $\nabla f(x_k)$ and the Hessian $\nabla^2 f(x_k)$"),
+                (r"s_k", r"\mathbb{R}^{n}", r"the step, $x_{k+1} = x_k + s_k$"),
+                (r"e_k", r"\mathbb{R}^{n}", r"the error $x_k - x^*$, measured in the 2-norm"),
+                (r"p_k", r"\mathbb{R}", r"the observed order $\log(\lVert e_k \rVert / \lVert e_{k-1} \rVert) / \log(\lVert e_{k-1} \rVert / \lVert e_{k-2} \rVert)$, for $k \ge 2$"),
+                ("C", r"(0, \infty)", "a constant, independent of $k$"),
+                ("r", r"\mathbb{R}^{n} \to \mathbb{R}^{m}", r"the residuals $r_i(x) = \text{model}_i(x) - \text{data}_i$"),
+                (r"J_k", r"\mathbb{R}^{m \times n}", r"the Jacobian $\partial r / \partial x$ at $x_k$, full column rank"),
+                (r"c,\ \lambda", r"\mathbb{R}", r"the fitted parameters of $y = c\,e^{\lambda t}$, so $x = (c, \lambda)$; start $(1, 0)$"),
+                (r"t_i,\ y_i", r"[0, 4],\ \mathbb{R}", r"the nine sample times, equally spaced, and the data $2e^{-0.5 t_i}$ plus the misfit"),
+                ("s", r"[0, 5]", "the size of the fixed misfit pattern added to the data, set by the slider"),
+                connects=r"Given a smooth objective $f : \mathbb{R}^{n} \to \mathbb{R}$ and a start "
+                r"$x_0 \in \mathbb{R}^{n}$, Newton's method evaluates the gradient $g_k = \nabla f(x_k)$ "
+                r"and Hessian $H_k = \nabla^2 f(x_k)$, solves $H_k s_k = -g_k$ for the step "
+                r"$s_k \in \mathbb{R}^{n}$, and tracks the error $e_k = x_k - x^*$ and its observed order "
+                r"$p_k$. When $f(x) = \tfrac12 \lVert r(x) \rVert_2^2$ comes from a nonlinear residual map "
+                r"$r : \mathbb{R}^{n} \to \mathbb{R}^{m}$ ($m > n$) with Jacobian "
+                r"$J_k \in \mathbb{R}^{m \times n}$, Gauss–Newton replaces $H_k$ with $J_k^{\mathsf T}J_k$ "
+                r"and solves $J_k^{\mathsf T}J_k\,s_k = -J_k^{\mathsf T}r(x_k)$ at each step. In the "
+                r"exponential-fit example, the parameters $x = (c, \lambda)$ are fitted to nine samples "
+                r"$(t_i, y_i)$ with misfit amplitude $s$ controlled by the slider; all quantities are "
+                r"dimensionless.",
+                notes={
+                    r"$s_k$ vs $s$ — Newton step against misfit scale": r"$s_k \in \mathbb{R}^{n}$ is the "
+                    r"vector update $x_{k+1} - x_k$ computed at iteration $k$. The unsubscripted scalar "
+                    r"$s \in [0, 5]$ is an unrelated parameter set by the Gauss–Newton slider to scale the "
+                    r"fixed misfit pattern added to the data $y_i$.",
+                    r"$p_k$ — observed convergence order": r"Defined for $k \ge 2$ as "
+                    r"$\log(\lVert e_k \rVert / \lVert e_{k-1} \rVert) / \log(\lVert e_{k-1} \rVert / \lVert e_{k-2} \rVert)$, "
+                    r"estimating the exponent $p$ in $\lVert e_{k+1} \rVert \approx C \lVert e_k \rVert^p$ "
+                    r"directly from three consecutive errors. Do not confuse this scalar $p_k$ with the "
+                    r"search-direction vector $p_k$ of §4.",
+                    r"$r$ and $J_k$ — residual map and its Jacobian": r"$r : \mathbb{R}^{n} \to \mathbb{R}^{m}$ "
+                    r"maps the $n$ model parameters to the $m$ discrepancies "
+                    r"$r_i(x) = \text{model}_i(x) - \text{data}_i$, and $J_k \in \mathbb{R}^{m \times n}$ has "
+                    r"entries $(J_k)_{ij} = \partial r_i / \partial x_j$ evaluated at $x_k$. Requiring $J_k$ "
+                    r"to have full column rank ($m > n$) makes $J_k^{\mathsf T}J_k \in \mathbb{R}^{n \times n}$ "
+                    r"symmetric positive definite.",
+                    r"$H_k$ vs $J_k^{\mathsf T}J_k$ — exact Hessian against Gauss–Newton approximation": r"For "
+                    r"$f = \tfrac12 \lVert r \rVert_2^2$, the exact Hessian is "
+                    r"$H_k = J_k^{\mathsf T}J_k + \sum_{i=1}^{m} r_i(x_k)\nabla^2 r_i(x_k)$. Gauss–Newton "
+                    r"keeps only the first-derivative term $J_k^{\mathsf T}J_k$, avoiding the $m$ "
+                    r"second-derivative matrices $\nabla^2 r_i$ while matching $H_k$ whenever $r(x^*) = 0$.",
+                    r"$c$, $\lambda$, and $(t_i, y_i)$ — the exponential-fit data": r"Here "
+                    r"$x = (c, \lambda) \in \mathbb{R}^{2}$ parameterises the curve $y(t) = c\,e^{\lambda t}$, "
+                    r"so $\lambda$ is a decay rate (not an eigenvalue of a Hessian as in §§1–4). The nine "
+                    r"sample times $t_i \in [0, 4]$ and noisy measurements $y_i$ are fixed data; changing $s$ "
+                    r"changes the target $y_i$ and therefore shifts the best-fit minimiser $x^*$.",
+                },
+            ),
+            mo.md(r"""
             Descent methods use the slope only. Newton also uses the curvature: minimise the
             quadratic model $f(x_k) + g_k^{\mathsf T} s + \tfrac12 s^{\mathsf T} H_k s$, whose
             minimiser solves
@@ -669,7 +930,7 @@ def _(math, mo, np):
             Measure it as in M01. Below, Newton on the convex function
             $f(x, y) = e^{x+3y-0.1} + e^{x-3y-0.1} + e^{-x-0.1}$, minimum at
             $(-\tfrac12\ln 2, 0)$, from $(2, 0.5)$. The observed order is
-            $p_k = \log(e_k/e_{k-1}) / \log(e_{k-1}/e_{k-2})$.
+            $p_k = \log(\|e_k\|/\|e_{k-1}\|) / \log(\|e_{k-1}\|/\|e_{k-2}\|)$.
             """),
             mo.md(_table),
             mo.md(
@@ -758,7 +1019,7 @@ def _(learn, mo, noise5, np):
         f"| {k} | {e:.2e} | " + (f"{e / _err[k - 1]:.1e}" if k and _err[k - 1] > 0 and e > 1e-14 else "—") + " |"
         for k, e in enumerate(_err)
     ]
-    _rows = "| $k$ | error to the fit | ratio $e_k / e_{k-1}$ |\n|---|---|---|\n" + "\n".join(_lines)
+    _rows = "| $k$ | error to the fit | ratio $\\lVert e_k \\rVert / \\lVert e_{k-1} \\rVert$ |\n|---|---|---|\n" + "\n".join(_lines)
     _misfit = 0.5 * float(np.sum((_p[0] * np.exp(_p[1] * _t) - _y) ** 2))
     mo.vstack(
         [
@@ -807,10 +1068,70 @@ def _(learn, mo, np):
     ladder_pred = learn.predict(ladder_q)
     mo.vstack(
         [
+            mo.md(r"""
+            ## 6. Constraints: the KKT system and the compliant spring
+            """),
+            learn.setting(
+                r"Given an SPD $K \in \mathbb{R}^{n \times n}$, $f \in \mathbb{R}^{n}$, a constraint matrix "
+                r"$B \in \mathbb{R}^{m \times n}$ of full row rank ($m < n$) and $g \in \mathbb{R}^{m}$, find "
+                r"$u \in \mathbb{R}^{n}$ minimising $\tfrac12 u^{\mathsf T}Ku - f^{\mathsf T}u$ subject to "
+                r"$Bu = g$, with its multipliers $p \in \mathbb{R}^{m}$. Then, for each stiffness $k > 0$, find "
+                r"the unconstrained minimiser $u_k$ of $E_k$, and how the distance $d(k)$ behaves in doubles "
+                r"as $k$ grows.",
+                (r"n,\ m", r"\mathbb{N}", r"unknowns and constraints; the example has $n = 2$, $m = 1$"),
+                ("u", r"\mathbb{R}^{n}", "the displacements; the example is dimensionless, so no quantity in this section carries units"),
+                ("K", r"\mathbb{R}^{n \times n}", r"the stiffness matrix, SPD; the example is $\mathrm{diag}(2, 3)$"),
+                ("f", r"\mathbb{R}^{n}", r"the applied loads; the example is $(1, 1)$"),
+                (r"B,\ g", r"\mathbb{R}^{m \times n},\ \mathbb{R}^{m}", r"the rule $Bu = g$; full row rank; the example is $B = (1\ \ 1)$, $g = 0.84$"),
+                ("p", r"\mathbb{R}^{m}", r"the Lagrange multipliers; $B^{\mathsf T}p$ is the reaction force"),
+                (r"\mathcal L", r"\mathbb{R}^{n} \times \mathbb{R}^{m} \to \mathbb{R}", r"the Lagrangian $\tfrac12 u^{\mathsf T}Ku - f^{\mathsf T}u + p^{\mathsf T}(Bu - g)$"),
+                ("k", r"(0, \infty)", r"the bush stiffness; the slider sets $\log_{10} k \in [0, 16]$"),
+                (r"E_k", r"\mathbb{R}^{n} \to \mathbb{R}", r"the penalised energy $\tfrac12 u^{\mathsf T}Ku - f^{\mathsf T}u + \tfrac{k}{2}\lVert Bu - g \rVert_2^2$"),
+                (r"u_k,\ p_k", r"\mathbb{R}^{n},\ \mathbb{R}^{m}", r"the minimiser of $E_k$ and the bush force $k(Bu_k - g)$"),
+                (r"d(k)", r"[0, \infty)", r"the distance $\lVert u_k - u \rVert_2$ from the rigid answer, computed in doubles"),
+                (r"\kappa(\cdot)", r"[1, \infty)", "the 2-norm condition number of an SPD matrix"),
+                (r"\epsilon", r"\mathbb{R}_{>0}", r"machine epsilon for doubles, $2^{-52}$"),
+                connects=r"Given an SPD stiffness matrix $K \in \mathbb{R}^{n \times n}$, loads "
+                r"$f \in \mathbb{R}^{n}$, and linear constraint $Bu = g$ ($B \in \mathbb{R}^{m \times n}$ "
+                r"of full row rank, $g \in \mathbb{R}^{m}$), introducing multipliers $p \in \mathbb{R}^{m}$ "
+                r"builds the Lagrangian $\mathcal L(u, p)$ whose stationary conditions give the rigid "
+                r"displacement $u \in \mathbb{R}^{n}$ and reaction $p$. Replacing the hard constraint with "
+                r"a penalty term weighted by stiffness $k > 0$ forms the unconstrained energy "
+                r"$E_k : \mathbb{R}^{n} \to \mathbb{R}$, yielding a compliant displacement "
+                r"$u_k \in \mathbb{R}^{n}$ and bush force $p_k = k(Bu_k - g) \in \mathbb{R}^{m}$. Comparing "
+                r"$u_k$ with $u$ in double precision ($\epsilon$) gives the distance "
+                r"$d(k) = \lVert u_k - u \rVert_2$, alongside the condition number $\kappa(\cdot)$ of the "
+                r"penalised Hessian; the example is dimensionless.",
+                notes={
+                    r"$B$ and $g$ — full-row-rank linear constraints": r"$B \in \mathbb{R}^{m \times n}$ has "
+                    r"fewer rows than columns ($m < n$) and full row rank $m$, meaning the $m$ scalar "
+                    r"constraints in $Bu = g$ are linearly independent and leave $n - m$ free degrees of "
+                    r"freedom. If rows of $B$ were dependent, the constraint would be either redundant or "
+                    r"inconsistent.",
+                    r"$p$ and $B^{\mathsf T}p$ — Lagrange multipliers and reaction force": r"$p \in \mathbb{R}^{m}$ "
+                    r"has one entry per constraint row, while $B^{\mathsf T}p \in \mathbb{R}^{n}$ maps those "
+                    r"multipliers back into the load space of $f$ as the generalised reaction force enforcing "
+                    r"$Bu = g$. Do not confuse this multiplier $p$ with the convergence order $p_k$ of §5 or "
+                    r"the search direction $p_k$ of §4.",
+                    r"$\mathcal L(u, p)$ — the Lagrangian and its saddle point": r"$\mathcal L$ takes both "
+                    r"the primal unknown $u \in \mathbb{R}^{n}$ and the dual unknown $p \in \mathbb{R}^{m}$, "
+                    r"so its stationary point is found by setting both $\nabla_u \mathcal L = 0$ and "
+                    r"$\nabla_p \mathcal L = 0$. Because $p$ enters linearly, $\mathcal L$ is unbounded below "
+                    r"in $p$ and its stationary point is a saddle point rather than a minimum.",
+                    r"$k$, $E_k$, and $(u_k, p_k)$ — the compliant penalty model": r"Here $k > 0$ is a "
+                    r"continuous real stiffness parameter (not an iteration index as in §§2–5), and $E_k(u)$ "
+                    r"adds the quadratic penalty $\tfrac{k}{2}\lVert Bu - g \rVert_2^2$ to the unconstrained "
+                    r"energy. Its minimiser $u_k$ satisfies $Bu_k \ne g$ in general, and $p_k = k(Bu_k - g)$ "
+                    r"is the resulting spring force that plays the role of $p$.",
+                    r"$d(k)$ and $\kappa(\cdot)$ — rigid-limit error and conditioning": r"$d(k) = \lVert u_k - u \rVert_2$ "
+                    r"measures the Euclidean distance between the double-precision compliant solution $u_k$ "
+                    r"and the rigid KKT solution $u$ as $k$ sweeps from $10^0$ to $10^{16}$. Note that "
+                    r"$\kappa(\cdot)$ is evaluated on the SPD Hessian of $E_k$, not on the indefinite KKT "
+                    r"matrix.",
+                },
+            ),
             mo.md(
                 rf"""
-                ## 6. Constraints: the KKT system and the compliant spring
-
                 Minimise $\tfrac12 u^{{\mathsf T}}Ku - f^{{\mathsf T}}u$ subject to $Bu = g$. Add a
                 multiplier $p$ per constraint and make the Lagrangian
                 $\mathcal L = \tfrac12 u^{{\mathsf T}}Ku - f^{{\mathsf T}}u + p^{{\mathsf T}}(Bu - g)$

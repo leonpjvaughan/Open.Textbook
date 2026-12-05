@@ -26,11 +26,11 @@ from learn.quiz import (
     takeaways,
 )
 from learn.reading import Derivation, derivations
-from learn.spine import answers, connection, hint, question, watch_out
+from learn.spine import answers, connection, hint, question, setting, watch_out
 
 __all__ = [
     "REPO", "Breaks", "Derivation", "Question", "answers", "bank", "breaks", "charts", "corner", "check",
     "check_order", "connection", "derivations", "explain", "feedback", "hint", "numeric",
-    "objectives", "ordering", "predict", "question", "quiz", "reveal", "source", "source_file",
-    "style", "takeaways", "watch_out",
+    "objectives", "ordering", "predict", "question", "quiz", "reveal", "setting", "source",
+    "source_file", "style", "takeaways", "watch_out",
 ]

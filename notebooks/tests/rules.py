@@ -1,11 +1,34 @@
 import ast
+import re
 import sys
+import warnings
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ALLOWED_IMPORT_ROOTS = {"marimo", "altair", "polars", "numpy", "scipy", "sympy", "learn", "open_textbook"}
 WRITE_NAMES = ("write_", "sink_", "savefig", "to_csv", "to_json")
 MAX_FUNCTION_LINES = 20
+
+_LATEX_COMMANDS = (
+    "mathrm|mathbb|mathcal|mathbf|text|operatorname|frac|sqrt|sum|prod|int|lim|sin|cos|tan|"
+    "arcsin|arccos|arctan|log|ln|exp|min|max|arg|alpha|beta|gamma|delta|epsilon|varepsilon|"
+    "zeta|eta|theta|vartheta|iota|kappa|lambda|mu|nu|xi|pi|rho|sigma|tau|upsilon|phi|varphi|"
+    "chi|psi|omega|Gamma|Delta|Theta|Lambda|Xi|Pi|Sigma|Phi|Psi|Omega|ell|infty|partial|nabla|"
+    "times|cdot|pm|mp|le|ge|leq|geq|neq|approx|sim|equiv|propto|to|mapsto|in|notin|subset|"
+    "subseteq|cup|cap|forall|exists|lVert|rVert|lvert|rvert|langle|rangle|left|right|hat|bar|"
+    "tilde|vec|dot|ddot|overline|underline|quad|qquad|dots|cdots|ldots|vdots|ddots"
+)
+_DOUBLE_BACKSLASH_LATEX = re.compile(rf"\\\\({_LATEX_COMMANDS})\b")
+_ESCAPED_LATEX_CONTROL = re.compile(
+    r"(\t(?:imes|heta|au|ext|o\b|an\b|ilde|riangle)"
+    r"|\f(?:rac|orall)"
+    r"|\x08(?:eta|ig|ar|oldsymbol|inom)"
+    r"|\r(?:ho|ight|Vert|angle)"
+    r"|\x07(?:lpha|pprox|rc|ngle)"
+    r"|\x0b(?:ec|arepsilon|dots|ert))"
+)
+_INLINE_MATH = re.compile(r"(?<!\\)\$([^$\n]+?)(?<!\\)\$")
+_SCI_NOTATION = re.compile(r"\d(?:\.\d+)?e[+-]\d+")
 
 
 def notebooks() -> list[Path]:
@@ -72,9 +95,46 @@ def _latex_labels(node: ast.Call) -> list[str]:
     return [f"LaTeX in option label {key!r}" for key in keys if "$" in str(key) or "\\" in str(key)]
 
 
+def _setting_dollars(node: ast.Call) -> list[str]:
+    """learn.setting() wraps symbol and space cells in $...$, so callers pass bare LaTeX."""
+    if not _dotted(node.func).endswith("setting"):
+        return []
+    found = []
+    for arg in node.args[1:]:
+        if isinstance(arg, ast.Tuple) and len(arg.elts) == 3:
+            for idx, elt in enumerate(arg.elts[:2]):
+                if isinstance(elt, ast.Constant) and isinstance(elt.value, str) and "$" in elt.value:
+                    found.append(f"setting() cell {idx} contains '$' at line {elt.lineno}: {elt.value!r}")
+    return found
+
+
+def _latex_string_violations(node: ast.Constant) -> list[str]:
+    if not isinstance(node.value, str):
+        return []
+    val = node.value
+    found = []
+    for match in _DOUBLE_BACKSLASH_LATEX.finditer(val):
+        found.append(f"double backslash LaTeX command {match.group(0)!r} at line {node.lineno}")
+    for match in _ESCAPED_LATEX_CONTROL.finditer(val):
+        found.append(f"accidental control escape {match.group(0)!r} at line {node.lineno} (missing raw string?)")
+    clean = re.sub(r"```.*?```", "", val, flags=re.S)
+    clean = re.sub(r"`[^`\n]+`", "", clean)
+    clean = re.sub(r"\$\$.*?\$\$", "", clean, flags=re.S)
+    for match in _INLINE_MATH.finditer(clean):
+        if _SCI_NOTATION.search(match.group(1)):
+            found.append(f"scientific notation in math mode ${match.group(1)}$ at line {node.lineno}")
+    return found
+
+
 def violations(source: str) -> list[str]:
     found: list[str] = []
-    for node in ast.walk(ast.parse(source)):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", SyntaxWarning)
+        tree = ast.parse(source)
+        compile(tree, "<notebook>", "exec")
+    for warning in caught:
+        found.append(f"SyntaxWarning at line {warning.lineno}: {warning.message}")
+    for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 found += _import_violation(alias.name)
@@ -89,5 +149,7 @@ def violations(source: str) -> list[str]:
             if length > MAX_FUNCTION_LINES:
                 found.append(f"function {node.name} has {length} lines")
         elif isinstance(node, ast.Call):
-            found += _call_violations(node) + _latex_labels(node)
+            found += _call_violations(node) + _latex_labels(node) + _setting_dollars(node)
+        elif isinstance(node, ast.Constant):
+            found += _latex_string_violations(node)
     return found
