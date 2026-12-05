@@ -204,3 +204,16 @@ def test_suspension_helpers_and_rear_rocker_geometry():
     rows = suspension.tyre_rows(kin_at, eq, design, "-15.0 mm", "3000 N at 200 N/mm")
     assert len(rows) == 2
     assert abs(rows[0]["camber fr (°)"] - rows[1]["camber fr (°)"]) < 0.05
+
+
+def test_export_builds_deterministic_study_notes_with_live_figures():
+    from learn import export
+
+    md = export.export_notebook(export.TARGETS["m01"])
+    assert "kind: study-notes" in md
+    assert ":::figure study-notes" in md
+    assert ":::figure nb-m01-epsilon" in md
+    assert ":::figure nb-m01-order" in md
+    assert ":::figure nb-m01-richardson" in md
+    assert 'class="nb-why"' in md
+    assert md == export.export_notebook(export.TARGETS["m01"])

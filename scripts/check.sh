@@ -80,7 +80,7 @@ uv run python -m pytest tests/ -q -n "${PYTEST_WORKERS:-4}"
 step "notebooks"
 # Study notebooks live in their own uv project so marimo/SciPy stay out of the site's
 # toolchain, and the KaTeX render gate uses the root Node installation.
-( cd notebooks && uv run --frozen pytest -q -n "${PYTEST_WORKERS:-4}" )
+( cd notebooks && uv run --frozen pytest -q -n "${PYTEST_WORKERS:-4}" && uv run --frozen python -m learn.export --check )
 
 step "builds"
 # The pipeline is the site now. It replaces `mkdocs build --strict`: check_links()

@@ -225,8 +225,9 @@ def test_the_classes_come_first_in_tree_order():
     order the tree reaches them; the order is the argument.
     """
     slug_of = lambda path: path.split("/")[0]  # noqa: E731 - a one-line helper
-    assert [slug_of(e["path"]) for e in map_book().pages[:9]] == CLASSES
-    assert [slug_of(e["path"]) for e in map_book().pages[9:]] == [
+    authored_pages = [e for e in map_book().pages if e.get("kind") != "study-notes"]
+    assert [slug_of(e["path"]) for e in authored_pages[:9]] == CLASSES
+    assert [slug_of(e["path"]) for e in authored_pages[9:]] == [
         "error",
         "order",
         "checking",

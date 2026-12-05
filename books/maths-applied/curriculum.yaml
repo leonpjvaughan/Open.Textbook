@@ -122,3 +122,6 @@ chapters:
           A tyre with slip, a road that is not flat, air pushing down. Where this
           chapter's models sit inside a vehicle model, and why a bigger model of the
           whole car still rests on the small model of one corner. An outline.
+        deeper:
+          - slug: four-corners-notes
+            title: "Study notes: four corners and the moving ground"

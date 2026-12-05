@@ -499,10 +499,12 @@ jobs:
           uv sync --project notebooks --frozen
           npm ci
 
-      - name: Rules, bank, spine, and every notebook headless with KaTeX render checks
+      - name: Rules, bank, spine, exported notes drift, and every notebook headless with KaTeX render checks
         if: steps.changed.outputs.run == 'yes'
         working-directory: notebooks
-        run: uv run --frozen pytest -q -n 4
+        run: |
+          uv run --frozen pytest -q -n 4
+          uv run --frozen python -m learn.export --check
 
   workflows:
     name: lint workflows
