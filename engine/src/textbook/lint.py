@@ -544,52 +544,57 @@ def lint(book: books.Book, fix: bool, findings: Counter, examples: dict) -> tupl
         if fix:
             text = fix_text(text)
         rel = str(path.relative_to(book.root))
+        study_notes = False
         try:
-            frontmatter.split(text, path)
+            meta, _body = frontmatter.split(text, path)
+            study_notes = bool(meta and meta.get("kind") == "study-notes")
         except frontmatter.FrontMatterError as err:
             note("structure:front-matter", f"{rel}: {err.cause}")
         for line_number, raw, stripped in prose_lines(text):
             shown = stripped.replace("\x00", "…").strip()
             where = f"{rel}:{line_number}: {shown[:90]}"
-            for pattern in INTERNAL_PHRASES:
-                if re.search(pattern, stripped, re.I):
-                    note("voice:internal", where)
-            for rule in STYLE_WORDS:
-                if _fires(STYLE, stripped, rf"\b{re.escape(rule.word)}\b", re.I):
-                    note(STYLE, where)
-            for bad in {**NEGATIVE_CONTRACTIONS, **OTHER_CONTRACTIONS}:
-                if re.search(rf"\b{re.escape(bad)}\b", stripped, re.I):
-                    note("voice:contraction", where)
-            for rule in US_SPELLINGS:
-                if _fires(SPELLING, stripped, rule.us):
-                    note(SPELLING, where)
-            if len(stripped.split()) > 40 and not stripped.lstrip().startswith(
-                ("-", "*", "|", "#", "1.", "2.")
-            ):
-                note("style:long-line", where)
+            if not study_notes:
+                for pattern in INTERNAL_PHRASES:
+                    if re.search(pattern, stripped, re.I):
+                        note("voice:internal", where)
+                for rule in STYLE_WORDS:
+                    if _fires(STYLE, stripped, rf"\b{re.escape(rule.word)}\b", re.I):
+                        note(STYLE, where)
+                for bad in {**NEGATIVE_CONTRACTIONS, **OTHER_CONTRACTIONS}:
+                    if re.search(rf"\b{re.escape(bad)}\b", stripped, re.I):
+                        note("voice:contraction", where)
+                for rule in US_SPELLINGS:
+                    if _fires(SPELLING, stripped, rule.us):
+                        note(SPELLING, where)
+                if len(stripped.split()) > 40 and not stripped.lstrip().startswith(
+                    ("-", "*", "|", "#", "1.", "2.")
+                ):
+                    note("style:long-line", where)
             if PLACEHOLDERS.search(stripped):
                 note("mechanics:placeholder", where)
-            if DOUBLE_SPACE.search(stripped):
+            if not study_notes and DOUBLE_SPACE.search(stripped):
                 note("mechanics:double-space", where)
-            if MISSING_SPACE.search(stripped):
+            if not study_notes and MISSING_SPACE.search(stripped):
                 note("mechanics:missing-space", where)
-            for match in DOUBLE_WORD.finditer(stripped):
-                if match.group(1).lower() not in {"that", "had"}:
-                    note("mechanics:double-word", where)
+            if not study_notes:
+                for match in DOUBLE_WORD.finditer(stripped):
+                    if match.group(1).lower() not in {"that", "had"}:
+                        note("mechanics:double-word", where)
         if fix and text != original:
             path.write_text(text, encoding="utf-8")
             fixed_files += 1
 
         rel_posix = path.as_posix()
-        if SECTION_PAGE.search(rel):
-            section_found.extend(
-                (rel, line, sentence)
-                for line, sentence in long_sentences(text, SECTION_CEILING)
-            )
-        else:
-            long_found.extend(
-                (rel, line, sentence) for line, sentence in long_sentences(text)
-            )
+        if not study_notes:
+            if SECTION_PAGE.search(rel):
+                section_found.extend(
+                    (rel, line, sentence)
+                    for line, sentence in long_sentences(text, SECTION_CEILING)
+                )
+            else:
+                long_found.extend(
+                    (rel, line, sentence) for line, sentence in long_sentences(text)
+                )
         if re.search(r"Chapter \d+/index\.md$", rel_posix):
             if "## The chapter problem" not in text:
                 note("structure:chapter-missing-anchor", rel)

@@ -121,6 +121,7 @@ Three pages cross the kinds. They are the working that no single class owns.
 | Page | What it settles |
 |---|---|
 | [Error, and what a tolerance is](error/index.md) | Round-off, machine epsilon, cancellation, conditioning, and what a tolerance is a statement about |
+| [Study notes: Error, tolerance and order of convergence](error/study-notes/index.md) | Interactive predictions, floating-point spacing, convergence order and Richardson drills |
 | [Convergence, and how to measure it](order/index.md) | Observed order, Richardson extrapolation, and what a rate does not promise |
 | [Knowing the answer is right](checking/index.md) | Manufactured solutions, grid convergence, residuals, and the difference between verified and validated |
 

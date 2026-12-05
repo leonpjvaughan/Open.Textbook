@@ -25,7 +25,7 @@ MARKER = re.compile(r"^:::[ \t]*figure[ \t]+([a-z0-9-]+)[ \t]*$", re.M)
 ASSET = "assets/figures/figures.js"
 SHARED = scaffold.SHARED_FIGURE_FILES
 
-UI_FIGURES = frozenset({"relevance-prompt", "warm-up-gate"})
+UI_FIGURES = frozenset({"relevance-prompt", "study-notes", "warm-up-gate"})
 
 
 def figures_dir(config):
