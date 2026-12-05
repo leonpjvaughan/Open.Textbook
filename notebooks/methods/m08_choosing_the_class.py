@@ -6,9 +6,7 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
-    import json
     import math
-    import re
 
     import altair as alt
     import marimo as mo
@@ -29,7 +27,6 @@ def _():
         alt,
         diagnose,
         equilibrium,
-        json,
         learn,
         least_squares,
         math,
@@ -38,7 +35,6 @@ def _():
         np,
         otkd,
         pl,
-        re,
         sla,
     )
 
@@ -121,18 +117,10 @@ def _(learn, warm):
 
 
 @app.cell
-def _(json, learn, re):
-    REPO = learn.REPO
-    EXAMPLES = REPO / "solvers" / "otkd" / "examples"
-    DATA = REPO / "books" / "maths-applied" / "docs" / "assets" / "data"
-
-    def read_payload(path):
-        text = path.read_text(encoding="utf-8")
-        blocks = {}
-        for found in re.finditer(r"export const (\w+) = (.*?);\s*(?=export|\Z)", text, re.S):
-            blocks[found.group(1)] = json.loads(re.sub(r",\s*([\]}])", r"\1", found.group(2)))
-        return blocks
-
+def _(learn):
+    DATA = learn.corner.DATA
+    EXAMPLES = learn.corner.EXAMPLES
+    read_payload = learn.corner.read_payload
     return DATA, EXAMPLES, read_payload
 
 

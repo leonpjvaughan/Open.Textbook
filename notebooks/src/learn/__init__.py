@@ -5,7 +5,7 @@
 its "when it breaks" notes and its sources. Imports only marimo, so notebooks stay thin.
 """
 
-from learn import bank, charts
+from learn import bank, charts, corner
 from learn.charts import style
 from learn.limits import Breaks, breaks
 from learn.quiz import (
@@ -29,7 +29,7 @@ from learn.reading import Derivation, derivations
 from learn.spine import answers, connection, hint, question, watch_out
 
 __all__ = [
-    "REPO", "Breaks", "Derivation", "Question", "answers", "bank", "breaks", "charts", "check",
+    "REPO", "Breaks", "Derivation", "Question", "answers", "bank", "breaks", "charts", "corner", "check",
     "check_order", "connection", "derivations", "explain", "feedback", "hint", "numeric",
     "objectives", "ordering", "predict", "question", "quiz", "reveal", "source", "source_file",
     "style", "takeaways", "watch_out",

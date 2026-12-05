@@ -89,3 +89,15 @@ def test_breaks_and_derivations_validate():
         learn.Derivation("§1 A", "Insecure", "http://example.org", "x")
     with pytest.raises(ValueError):
         learn.derivations([])
+
+
+def test_corner_finds_every_example_and_reads_every_committed_payload():
+    from learn import corner
+
+    for name in ("double-wishbone", "double-wishbone-two-leg", "double-wishbone-ubj",
+                 "double-wishbone-compliant", "ride-height", "quarter-car"):
+        assert (corner.example(name) / "topology.yaml").is_file()
+    for path in sorted(corner.BUNDLE.glob("*/out.js")):
+        assert corner.read_payload(path), path
+    with pytest.raises(FileNotFoundError):
+        corner.example("no-such-model")
