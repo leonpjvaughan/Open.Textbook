@@ -190,6 +190,10 @@ scale of `21.8`, poses `1.8e-8` at step 100, constraint `1e-15`, energy drift `5
 (`scripts/run_kernel.py` reproduces it). A dynamics step costs about 3 ms in Python and
 0.1–0.2 ms in a generated kernel.
 
-**A four-corner model was measured, not shipped:** 13 moving bodies, 91 unknowns, 167 s to
-derive, 11 ms per Jacobian. Usable for a precomputed figure, not an interactive one; the
-derivation, not the integration, is the wall.
+**A four-corner model now ships as a compiled kernel.** It was measured at 13 moving bodies, 91 unknowns, 167 s to derive, 11 ms per Jacobian.
+`examples/four-corner-multilink` is that model, with 1 min 47 s to compile and 2 min 30 s to emit
+on this branch, and a 270 KB kernel. The derivation, not the integration, is still the wall;
+paying it once is what makes the model interactive. `examples/four-corner-tyre-spring` is the
+same corners with the contact gap compliant: four 3 kN loads at the contact patches compress
+the four tyres, so the wheel height is an output rather than a measured input.
+`docs/follow-ups.md` holds what neither model does yet: a compliant chassis.

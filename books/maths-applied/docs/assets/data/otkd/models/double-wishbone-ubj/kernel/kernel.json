@@ -13,7 +13,8 @@
       "world": 30,
       "pts": 30,
       "axs": 6,
-      "num": 4
+      "num": 4,
+      "ld": 6
     },
     "offsets": {
       "q": 0,
@@ -25,9 +26,10 @@
       "world": 564,
       "pts": 594,
       "axs": 624,
-      "num": 630
+      "num": 630,
+      "ld": 634
     },
-    "slots": 634
+    "slots": 640
   },
   "metrics": [
     "camber",
@@ -261,6 +263,24 @@
   ],
   "drive": [
     "lca-drive"
+  ],
+  "loads": [
+    {
+      "site": "wc",
+      "force": [
+        0.0,
+        0.0,
+        -3500.0
+      ]
+    },
+    {
+      "site": "wc",
+      "force": [
+        1800.0,
+        0.0,
+        0.0
+      ]
+    }
   ],
   "wasm": "kernel.wasm",
   "note": ""

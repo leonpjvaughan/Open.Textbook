@@ -1,7 +1,7 @@
 {
   "bundle": "otkd-bundle-2",
-  "generator": "otkd 26.299.0",
-  "git": "1729e8b3",
+  "generator": "otkd 26.332.0",
+  "git": "985cd1a2",
   "models": {
     "double-wishbone": {
       "id": "dw-1dof",
@@ -47,6 +47,28 @@
         "topology.yaml": "8e3ed5b9afa8a413bfd38c9f8eb93ad32fbce5248b627ad868032983ecf3852e"
       }
     },
+    "four-corner-multilink": {
+      "id": "four-corner-multilink",
+      "kernel": "kernel.wasm",
+      "payload": "out.js",
+      "sources": {
+        "constraints.yaml": "fd35357ac45c8d77b9225caa8fc036c42f7d79f1952bf642bd24ca6b25513038",
+        "geometry.yaml": "b2cd7c3bd7a2df42ffba7db9c98e2c096949b29c854104ed21e61222c3457874",
+        "study.yaml": "4fde1f440dd30bb67bf364ea6b2f1eaff5c035f2dd5eac6951774597cbe7320e",
+        "topology.yaml": "e3a9503fbe8b6dee7841a3554226b70a11a4e1aef9de88144322389638e4949b"
+      }
+    },
+    "four-corner-tyre-spring": {
+      "id": "four-corner-tyre-spring",
+      "kernel": "kernel.wasm",
+      "payload": "out.js",
+      "sources": {
+        "constraints.yaml": "fd35357ac45c8d77b9225caa8fc036c42f7d79f1952bf642bd24ca6b25513038",
+        "geometry.yaml": "ff0b257b262d20efe514afa4dadc1560cc823b64aa932e81441290ccdb8d4c60",
+        "study.yaml": "344c5902364a57878e35b8123af089858840f155793d872d814a85d109042157",
+        "topology.yaml": "8d46bb1154a4575fd67c6278f2c5962f1e7aa9ae0664fe4d5a2d3325bbec53c5"
+      }
+    },
     "quarter-car": {
       "id": "quarter-car",
       "kernel": "kernel.wasm",
@@ -72,5 +94,5 @@
   },
   "python": "3.13.16",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
-  "version": "26.299.0"
+  "version": "26.332.0"
 }

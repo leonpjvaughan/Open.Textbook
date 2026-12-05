@@ -18,7 +18,8 @@ const O_WORLD: usize = 562;
 const O_PTS: usize = 592;
 const O_AXS: usize = 622;
 const O_NUM: usize = 628;
-const TOTAL: usize = 630;
+const O_LD: usize = 630;
+const TOTAL: usize = 636;
 
 #[no_mangle]
 pub static mut MEM: [f64; TOTAL] = [0.0; TOTAL];
@@ -2084,6 +2085,7 @@ const ROW_INDEX: [usize; ROWS] = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,17,18,19
 const SPRING_ROWS: [usize; 1] = [16];
 const SPRING_C: [usize; 1] = [67];
 const FORCE_SCALE: f64 = 5.30000000000000000e+03;
+const LD: usize = 6;
 /// The KKT system's dimension: the pose unknowns, then one multiplier per constrained row.
 const K: usize = N + ROWS;
 
@@ -2095,7 +2097,7 @@ fn maxabs(v: &[f64]) -> f64 {
 }
 
 #[inline]
-fn kkt(x: &[f64], g: &[f64; G], t: &[f64; A], out: &mut [f64]) {
+fn kkt(x: &[f64], g: &[f64; G], t: &[f64; A], ld: &[f64; LD], out: &mut [f64]) {
     let mut q = [0.0f64; N];
     for i in 0..N { q[i] = x[i]; }
     let mut rows = [0.0f64; M];
@@ -2111,13 +2113,17 @@ fn kkt(x: &[f64], g: &[f64; G], t: &[f64; A], out: &mut [f64]) {
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0*g[24]*q[20] + 2.0*g[25]*q[17] - 2.0*g[26]*q[18], 2.0*g[24]*q[19] - 2.0*g[25]*q[18] - 2.0*g[26]*q[17], 2.0*g[24]*q[18] + 2.0*g[25]*q[19] + 2.0*g[26]*q[20], 2.0*g[24]*q[17] - 2.0*g[25]*q[20] + 2.0*g[26]*q[19],
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, -2.0*g[24]*q[19] + 2.0*g[25]*q[18] + 2.0*g[26]*q[17], 2.0*g[24]*q[20] + 2.0*g[25]*q[17] - 2.0*g[26]*q[18], -2.0*g[24]*q[17] + 2.0*g[25]*q[20] - 2.0*g[26]*q[19], 2.0*g[24]*q[18] + 2.0*g[25]*q[19] + 2.0*g[26]*q[20],
     ];
-    for j in 0..N { grad[j] -= jx[2*N + j] * -3.50000000000000000e+03; }
+    for j in 0..N { grad[j] -= jx[0*N + j] * ld[0]; }
+    for j in 0..N { grad[j] -= jx[1*N + j] * ld[1]; }
+    for j in 0..N { grad[j] -= jx[2*N + j] * ld[2]; }
     let jx = [
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 2.0*g[24]*q[17] - 2.0*g[25]*q[20] + 2.0*g[26]*q[19], 2.0*g[24]*q[18] + 2.0*g[25]*q[19] + 2.0*g[26]*q[20], -2.0*g[24]*q[19] + 2.0*g[25]*q[18] + 2.0*g[26]*q[17], -2.0*g[24]*q[20] - 2.0*g[25]*q[17] + 2.0*g[26]*q[18],
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 2.0*g[24]*q[20] + 2.0*g[25]*q[17] - 2.0*g[26]*q[18], 2.0*g[24]*q[19] - 2.0*g[25]*q[18] - 2.0*g[26]*q[17], 2.0*g[24]*q[18] + 2.0*g[25]*q[19] + 2.0*g[26]*q[20], 2.0*g[24]*q[17] - 2.0*g[25]*q[20] + 2.0*g[26]*q[19],
         0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, -2.0*g[24]*q[19] + 2.0*g[25]*q[18] + 2.0*g[26]*q[17], 2.0*g[24]*q[20] + 2.0*g[25]*q[17] - 2.0*g[26]*q[18], -2.0*g[24]*q[17] + 2.0*g[25]*q[20] - 2.0*g[26]*q[19], 2.0*g[24]*q[18] + 2.0*g[25]*q[19] + 2.0*g[26]*q[20],
     ];
-    for j in 0..N { grad[j] -= jx[0*N + j] * 1.80000000000000000e+03; }
+    for j in 0..N { grad[j] -= jx[0*N + j] * ld[3]; }
+    for j in 0..N { grad[j] -= jx[1*N + j] * ld[4]; }
+    for j in 0..N { grad[j] -= jx[2*N + j] * ld[5]; }
     for r in 0..ROWS {
         let lam = x[N + r];
         for j in 0..N { grad[j] -= jac[ROW_INDEX[r]*N + j] * lam; }
@@ -2140,8 +2146,10 @@ pub extern "C" fn solve(iters: i32) -> f64 {
     }
     let mut x = [0.0f64; K];
     for i in 0..N { x[i] = q[i]; }
+    let mut ld = [0.0f64; LD];
+    unsafe { for i in 0..LD { ld[i] = MEM[O_LD + i]; } }
     let mut r = [0.0f64; K];
-    kkt(&x, &g, &t, &mut r);
+    kkt(&x, &g, &t, &ld, &mut r);
     let mut worst = maxabs(&r);
     for _ in 0..iters {
         // Tight, because the finite-difference Newton approaches the root from one side and
@@ -2157,8 +2165,8 @@ pub extern "C" fn solve(iters: i32) -> f64 {
             xm[j] -= h;
             let mut rp = [0.0f64; K];
             let mut rm = [0.0f64; K];
-            kkt(&xp, &g, &t, &mut rp);
-            kkt(&xm, &g, &t, &mut rm);
+            kkt(&xp, &g, &t, &ld, &mut rp);
+            kkt(&xm, &g, &t, &ld, &mut rm);
             for i in 0..K { a[i*K + j] = (rp[i] - rm[i]) / (2.0 * h); }
         }
         let mut step = [0.0f64; K];
@@ -2171,7 +2179,7 @@ pub extern "C" fn solve(iters: i32) -> f64 {
             let mut trial = x;
             for i in 0..K { trial[i] += alpha * step[i]; }
             let mut cand = [0.0f64; K];
-            kkt(&trial, &g, &t, &mut cand);
+            kkt(&trial, &g, &t, &ld, &mut cand);
             let value = maxabs(&cand);
             if value < base { x = trial; r = cand; worst = value; moved = true; break; }
             alpha *= 0.5;
