@@ -165,8 +165,9 @@ def test_no_prose_runs_two_sentences_together():
                     continue
                 if "http" in line or ABBREVIATION.search(line):
                     continue
-                for match in RUN_TOGETHER.finditer(line):
-                    context = line[max(0, match.start() - 30) : match.end() + 30]
+                prose_line = CODE.sub("", line)
+                for match in RUN_TOGETHER.finditer(prose_line):
+                    context = prose_line[max(0, match.start() - 30) : match.end() + 30]
                     offenders.append(f"{path}:{number}: …{context.strip()}…")
     assert not offenders, (
         "a sentence ran into the next one, with no space after the full stop:\n  "

@@ -570,6 +570,13 @@
     accent-color: var(--tb-fig-accent);
   }
 
+  maths-figure .fig-segmented input[type="radio"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    vertical-align: middle;
+  }
+
   /* A figure's own label is plain text, so it takes the panel's ink here. `.readout`
      is deliberately *not* set: figures colour theirs with `text-accent`, and a rule
      here would out-rank that class. */
@@ -1261,5 +1268,161 @@
       border: 0;
       columns: 3;
     }
+  }
+
+  /* Compiled study-notes widgets (`learn.export` + `study-notes.js`). Zero colour
+   * literals: every surface stays transparent and every accent, rule and status border
+   * reads from the active bundle's `--tb-*` tokens. Native `<details>` and native form
+   * controls tinted with `accent-color` per the Modern Web Guidance accordion and
+   * brand-consistent-forms guides. */
+  .md-typeset :not(pre) > code {
+    overflow-wrap: anywhere;
+  }
+
+  .md-typeset .nb-widget {
+    box-sizing: border-box;
+    max-width: min(100%, var(--tb-measure));
+    margin: 1.2rem 0;
+    padding: 0.9rem 1rem;
+    border: 1px solid var(--tb-rule);
+    border-radius: var(--tb-radius);
+    accent-color: var(--tb-accent);
+  }
+
+  .md-typeset .nb-options {
+    margin: 0.6rem 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .md-typeset .nb-option,
+  .md-typeset .nb-conf-opt,
+  .md-typeset .nb-order-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 1.5rem;
+    cursor: pointer;
+  }
+
+  .md-typeset .nb-option > span,
+  .md-typeset .nb-conf-opt > span {
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .md-typeset .nb-widget input[type="radio"] {
+    width: 1.5rem;
+    height: 1.5rem;
+    margin: 0;
+    flex: 0 0 auto;
+    cursor: pointer;
+  }
+
+  maths-figure button.study-notes-reset {
+    min-height: 1.75rem;
+    padding: 0.2rem 0.65rem;
+  }
+
+  maths-figure .fig-controls {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .md-typeset .nb-confidence {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    margin: 0.4rem 0 0.8rem;
+    font-size: 0.9em;
+    color: var(--tb-ink-soft);
+  }
+
+  .md-typeset .nb-numeric-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0.6rem 0;
+  }
+
+  .md-typeset .nb-numeric-row input[type="number"],
+  .md-typeset .nb-order-row select,
+  .md-typeset .nb-connection textarea {
+    font: inherit;
+    color: var(--tb-ink);
+    background: transparent;
+    border: 1px solid var(--tb-rule);
+    border-radius: var(--tb-radius);
+    padding: 0.25rem 0.5rem;
+    min-height: 1.75rem;
+  }
+
+  .md-typeset .nb-connection textarea {
+    box-sizing: border-box;
+    display: block;
+    width: 100%;
+    max-width: var(--tb-measure);
+    margin-top: 0.4rem;
+  }
+
+  .md-typeset .nb-btn {
+    font: inherit;
+    font-weight: 600;
+    min-height: 2rem;
+    padding: 0.3rem 0.85rem;
+    margin-top: 0.4rem;
+    color: var(--tb-ink);
+    background: transparent;
+    border: 1.5px solid var(--tb-accent);
+    border-radius: var(--tb-radius);
+    cursor: pointer;
+  }
+
+  .md-typeset .nb-btn:focus-visible {
+    outline: 2px solid var(--tb-fig-accent);
+    outline-offset: 2px;
+  }
+
+  .md-typeset .nb-callout {
+    margin: 0.6rem 0;
+    padding: 0.55rem 0.85rem;
+    border-left: 3px solid var(--tb-rule);
+  }
+
+  .md-typeset .nb-callout--good {
+    border-left-color: var(--tb-fig-good);
+  }
+
+  .md-typeset .nb-callout--warn {
+    border-left-color: var(--tb-fig-warn);
+  }
+
+  .md-typeset .nb-svg {
+    max-width: var(--tb-measure);
+    margin: 1rem 0;
+  }
+
+  .md-typeset .nb-svg svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .md-typeset .nb-quiz-item + .nb-quiz-item {
+    margin-top: 1rem;
+    padding-top: 0.9rem;
+    border-top: 1px solid var(--tb-rule);
+  }
+
+  .nb-js .md-typeset .nb-js-fallback {
+    display: none;
   }
 }

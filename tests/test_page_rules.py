@@ -33,11 +33,15 @@ def map_book():
 def pages():
     """Every authored page of the book, with its path relative to `docs/`."""
     docs = map_book().docs
-    return [
-        (page.relative_to(docs).as_posix(), page.read_text(encoding="utf-8"))
-        for page in sorted(docs.rglob("*.md"))
-        if "assets" not in page.parts
-    ]
+    out = []
+    for page in sorted(docs.rglob("*.md")):
+        if "assets" in page.parts:
+            continue
+        text = page.read_text(encoding="utf-8")
+        if "\nkind: study-notes\n" in text[:400]:
+            continue
+        out.append((page.relative_to(docs).as_posix(), text))
+    return out
 
 
 

@@ -69,3 +69,5 @@ The temptation at this point is to think that the chapter was a warm-up for the
 vehicle model. It is the other way round. The vehicle model is a way of using the
 corner model many times. It is only as good as the corner model and the honesty
 of the limits around it.
+
+:::deeper four-corners-notes

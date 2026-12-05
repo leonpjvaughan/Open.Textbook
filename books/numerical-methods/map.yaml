@@ -120,3 +120,6 @@ pages:
     path: parabolic/stability/index.md
   - title: The condition a wave equation imposes
     path: hyperbolic/the-cfl-condition/index.md
+  - title: "Study notes: Error, tolerance and order of convergence"
+    path: error/study-notes/index.md
+    kind: study-notes

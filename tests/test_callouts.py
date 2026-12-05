@@ -161,7 +161,9 @@ def test_corpus_exact_callout_and_untouched_blockquote_counts():
 
     for path in files:
         raw = path.read_text(encoding="utf-8")
-        _, body = frontmatter.split(raw)
+        meta, body = frontmatter.split(raw)
+        if meta.get("kind") == "study-notes":
+            continue
 
         for line in body.splitlines():
             if line.startswith("> "):

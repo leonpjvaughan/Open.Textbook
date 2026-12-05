@@ -183,3 +183,5 @@ bound is only as good as the norm and the condition number you put into it.
 page says how large an error can be, and that page says how fast it shrinks.
 [Knowing the answer is right](../checking/index.md) turns the residual into
 evidence.
+[Study notes: Error, tolerance and order of convergence](study-notes/index.md)
+adds interactive checks, predictions and convergence drills for this section.
