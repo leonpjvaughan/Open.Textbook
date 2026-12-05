@@ -5,7 +5,7 @@ change the source in `solvers/otkd`, run the script, and commit what it writes.
 
 | | |
 |---|---|
-| generator | `otkd 26.299.0` |
+| generator | `otkd 26.332.0` |
 | source | `solvers/otkd` in this repository |
 | rustc | `rustc 1.99.1 (58cf8f9c3 2026-10-13)` |
 

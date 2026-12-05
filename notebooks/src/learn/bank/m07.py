@@ -138,7 +138,7 @@ ANTITHETIC = Question(
 )
 
 ORTHOGONAL = Question(
-    prompt="In a least-squares fit $X\\hat\\beta \\approx y$, the residual $y - X\\hat\\beta$ is orthogonal to",
+    prompt="In a least-squares fit $X\\hat\\beta \\approx y$, the residual $e = y - X\\hat\\beta$ is orthogonal to",
     options={
         "the data vector y": (
             "Then $\\|y\\|^2$ would equal the residual's norm plus nothing. The residual is "
@@ -149,7 +149,7 @@ ORTHOGONAL = Question(
             "projection of $y$ onto the columns of $X$."
         ),
         "the x column only, not the column of ones": (
-            "The normal equations hold row by row: $\\sum r_i = 0$ from the ones column is the "
+            "The normal equations hold row by row: $\\sum e_i = 0$ from the ones column is the "
             "first of them, and it is why the line passes through the mean point."
         ),
     },
@@ -249,7 +249,7 @@ BREAKS = [
         "parameters",
         "correlated or heteroscedastic errors make $s/\\sqrt{S_{xx}}$ too small; one "
         "high-leverage point can move the slope a long way",
-        "plot the residuals against $x$ and in order; $X^\\top r = 0$ checks the arithmetic, "
+        "plot the residuals against $x$ and in order; $X^\\top e = 0$ checks the arithmetic, "
         "never the model",
     ),
     Breaks(

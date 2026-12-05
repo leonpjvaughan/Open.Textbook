@@ -37,6 +37,8 @@ KINEMATIC = (
     "double-wishbone-compliant",
     "double-wishbone-two-leg",
     "double-wishbone-ubj",
+    "four-corner-multilink",
+    "four-corner-tyre-spring",
     "ride-height",
 )
 

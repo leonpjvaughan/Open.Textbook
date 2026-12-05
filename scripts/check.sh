@@ -77,6 +77,11 @@ node scripts/check-solvers.mjs
 step "tests"
 uv run python -m pytest tests/ -q -n "${PYTEST_WORKERS:-4}"
 
+step "notebooks"
+# Study notebooks live in their own uv project so marimo/SciPy stay out of the site's
+# toolchain, and the KaTeX render gate uses the root Node installation.
+( cd notebooks && uv run --frozen pytest -q -n "${PYTEST_WORKERS:-4}" )
+
 step "builds"
 # The pipeline is the site now. It replaces `mkdocs build --strict`: check_links()
 # requires every internal link to resolve to a built file, and the build exits

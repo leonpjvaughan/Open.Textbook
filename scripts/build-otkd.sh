@@ -35,6 +35,44 @@ need_version() {
   fi
 }
 
+pinned_channel() {
+  sed -n 's/^[[:space:]]*channel[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' \
+    "$ROOT/solvers/rust-toolchain.toml"
+}
+
+# Put the repository's pin back into the environment, and stop if it is not the compiler
+# that will be used. `build_release.py` compiles inside a temporary directory outside
+# `solvers/`, and `mise` exports `RUSTUP_TOOLCHAIN=stable`, so without this guard a local
+# rebuild compiles with a newer rustc and fails CI's `--check` on `main`.
+require_pinned_toolchain() {
+  local pinned used
+  pinned="$(pinned_channel)"
+  if [ -z "$pinned" ]; then
+    echo "build-otkd: solvers/rust-toolchain.toml names no channel, so no build here can be reproduced." >&2
+    exit 2
+  fi
+  export RUSTUP_TOOLCHAIN="$pinned"
+  if ! used="$(rustc --version 2>/dev/null | awk '{print $2}')"; then
+    used=""
+  fi
+  case "$used" in
+    "$pinned" | "$pinned"-*) return 0 ;;
+  esac
+  if [ -z "$used" ]; then
+    echo "build-otkd: the pinned toolchain is not usable here." >&2
+  else
+    echo "build-otkd: the compiler is not the one this repository pins." >&2
+    echo "  building with: $used" >&2
+  fi
+  cat >&2 <<EOF
+  pinned:        $pinned (solvers/rust-toolchain.toml)
+  The .wasm bytes are the compiler's, so a build from anything else will fail CI.
+  Install the pin and run this again:
+    rustup toolchain install $pinned --profile minimal --target wasm32-unknown-unknown
+EOF
+  exit 2
+}
+
 build() {
   local out="$1"
   # Adopt the tag before building, so the installed package and the manifest agree.
@@ -52,6 +90,7 @@ build() {
 
 case "${1:-}" in
   --check)
+    require_pinned_toolchain
     need_version
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT
@@ -162,6 +201,7 @@ PYTHON
     echo "otkd: $(grep -c . "$TARGET/SHA256SUMS") files verified from SHA256SUMS, offline"
     ;;
   "")
+    require_pinned_toolchain
     need_version
     tmp="$(mktemp -d)"
     trap 'rm -rf "$tmp"' EXIT

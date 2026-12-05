@@ -163,13 +163,65 @@ def _(math):
 
 
 @app.cell
-def _(mo):
-    tol_exp = mo.ui.slider(1, 15, value=10, step=1, label="tolerance τ = 10^-k, k =")
+def _(learn, mo):
+    tol_exp = mo.ui.slider(1, 15, value=10, step=1, label="tolerance τ = 10^-n, n =")
     mo.vstack(
         [
             mo.md(r"""
             ## 1. Bisection: one bit per step
-
+            """),
+            learn.setting(
+                r"Given $f \in C([a, b])$ with $f(a) f(b) < 0$ and a tolerance $\tau > 0$, find "
+                r"a bracket $[a_k, b_k] \subseteq [a, b]$ with $f(a_k) f(b_k) \le 0$ and "
+                r"$b_k - a_k \le \tau$, and the number of halvings $k$ it takes.",
+                ("f", "C([a, b])", "the continuous function whose root we seek; here $x^2 - 2$"),
+                ("[a, b]", "\\subset \\mathbb{R}", "the starting bracket; here $[1, 2]$"),
+                ("x^*", "(a, b)", "a root, $f(x^*) = 0$; here $\\sqrt2$"),
+                ("\\tau", "(0, \\infty)", "the tolerance on the bracket width, in the units of $x$"),
+                ("n", "\\{1, \\dots, 15\\}", "the slider: $\\tau = 10^{-n}$"),
+                ("k", "\\mathbb{N}", "the number of halvings (the unknown)"),
+                ("[a_k, b_k]", "\\subseteq [a, b]", "the bracket after $k$ halvings"),
+                ("m_k", "[a_k, b_k]", "its midpoint, the estimate of $x^*$"),
+                ("\\lvert m_k - x^* \\rvert", "[0, \\infty)", "the error of the estimate; bounded by $(b_k - a_k)/2$"),
+                connects=(
+                    r"Given a continuous map $f \in C([a, b])$ whose endpoint values satisfy "
+                    r"$f(a) f(b) < 0$, the intermediate value theorem guarantees a root "
+                    r"$x^* \in (a, b)$. Each halving evaluates $f$ at the midpoint $m_k$ of "
+                    r"$[a_k, b_k]$ and retains the half preserving the sign change until "
+                    r"$b_k - a_k \le \tau$ (where $\tau = 10^{-n}$ carries the units of $x$). "
+                    r"The unknown step count $k \in \mathbb{N}$ follows directly from the "
+                    r"dimensionless ratio $(b - a)/\tau$, and the estimate error "
+                    r"$\lvert m_k - x^* \rvert$ (in the units of $x$) is always bounded by half "
+                    r"the bracket width."
+                ),
+                notes={
+                    r"$f \in C([a, b])$ and $f(a) f(b) < 0$ — continuity and sign change": (
+                        r"$C([a, b])$ is the space of functions continuous on the closed interval "
+                        r"$[a, b]$; no derivative is needed. The strict inequality $f(a) f(b) < 0$ "
+                        r"means the endpoints have opposite signs, forcing at least one root into "
+                        r"the open interval $(a, b)$."
+                    ),
+                    r"$[a_k, b_k]$ and $f(a_k) f(b_k) \le 0$ — nested brackets": (
+                        r"The brackets form a nested chain $[a, b] = [a_0, b_0] \supset [a_1, b_1] \supset \dots$ "
+                        r"whose widths halve every step. Using $\le 0$ rather than $< 0$ handles "
+                        r"the edge case where a midpoint lands exactly on a root, giving "
+                        r"$f(a_k) f(b_k) = 0$."
+                    ),
+                    r"$m_k$ vs $\lvert m_k - x^* \rvert$ — midpoint estimate vs error bound": (
+                        r"Because both $x^*$ and the midpoint $m_k = (a_k + b_k)/2$ lie inside "
+                        r"$[a_k, b_k]$, $\lvert m_k - x^* \rvert$ is at most $(b_k - a_k)/2$. "
+                        r"The true error $\lvert m_k - x^* \rvert$ can jump up on an individual "
+                        r"step even though the half-width bound shrinks strictly."
+                    ),
+                    r"$\tau$ and $k$ — width tolerance and step count": (
+                        r"$\tau > 0$ bounds the bracket width $b_k - a_k$ in the units of $x$, "
+                        r"not the function value $\lvert f(m_k) \rvert$. Because every step halves "
+                        r"the width independently of $f$, the integer $k$ is known before running "
+                        r"a single iteration."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Take $f(x) = x^2 - 2$ on $[1, 2]$. $f$ is continuous and $f(1) = -1 < 0 < 2 = f(2)$,
             so a root lies between (the intermediate value theorem). The midpoint gives
             $f(1.5) = 0.25 > 0$, so the root is in $[1, 1.5]$. Repeat.
@@ -239,44 +291,109 @@ def _(learn):
 
 
 @app.cell
-def _(mo):
-    mo.md(r"""
-    ## 2. Newton: the tangent, and a squared error
+def _(learn, mo):
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 2. Newton: the tangent, and a squared error
+            """),
+            learn.setting(
+                r"Given $f \in C^2(\mathbb{R})$ with a simple root $x^*$ ($f(x^*) = 0$, "
+                r"$f'(x^*) \ne 0$) and a start $x_0 \in \mathbb{R}$, find iterates "
+                r"$(x_k)_{k \in \mathbb{N}} \subset \mathbb{R}$ with $x_k \to x^*$, and the order "
+                r"$p$ and constant $C$ such that $\lvert e_{k+1} \rvert \approx C \lvert e_k \rvert^p$.",
+                ("f", "C^2(\\mathbb{R})", "the function whose root we seek; here $x^2 - 2$"),
+                ("f'", "C^1(\\mathbb{R})", "its derivative; here $2x$"),
+                ("x^*", "\\mathbb{R}", "the simple root; here $\\sqrt2$"),
+                ("x_k", "\\mathbb{R}", "the $k$-th iterate; $x_0 = 1$"),
+                ("k", "\\mathbb{N}", "the iteration index"),
+                ("e_k", "\\mathbb{R}", "the error $x_k - x^*$"),
+                ("\\xi", "\\mathbb{R}", "a point between $x_k$ and $x^*$, from Taylor's theorem"),
+                ("p", "(0, \\infty)", "the order (an unknown)"),
+                ("C", "[0, \\infty)", "the asymptotic constant (an unknown)"),
+                ("s_k", "[0, \\infty)", "the step $\\lvert x_{k+1} - x_k \\rvert$, a stand-in for $\\lvert e_k \\rvert$"),
+                ("\\delta", "\\mathbb{R}", "the relative error in the derivative: the solver uses $(1 + \\delta) f'$"),
+                connects=(
+                    r"Given $f \in C^2(\mathbb{R})$, its derivative $f' \in C^1(\mathbb{R})$, "
+                    r"and a starting value $x_0 \in \mathbb{R}$, each iterate $x_k$ produces "
+                    r"$x_{k+1}$ from the zero of the tangent line at $(x_k, f(x_k))$, generating "
+                    r"errors $e_k = x_k - x^*$ in the units of $x$. Taylor's theorem at $x_k$ "
+                    r"with remainder point $\xi$ between $x_k$ and $x^*$ links $e_{k+1}$ to $e_k$ "
+                    r"and determines the unknown order $p$ and asymptotic constant $C$ in "
+                    r"$\lvert e_{k+1} \rvert \approx C \lvert e_k \rvert^p$. When $x^*$ is unknown, "
+                    r"the observable step $s_k = \lvert x_{k+1} - x_k \rvert$ stands in for "
+                    r"$\lvert e_k \rvert$, and the dimensionless perturbation $\delta$ tests how "
+                    r"an inexact derivative affects that rate."
+                ),
+                notes={
+                    r"$x^*$ — simple root ($f(x^*) = 0$, $f'(x^*) \ne 0$)": (
+                        r"A root is simple when the graph crosses the axis with non-zero slope, "
+                        r"so $f'(x^*) \ne 0$. Requiring $f \in C^2(\mathbb{R})$ keeps $f'$ and "
+                        r"$f''$ continuous near $x^*$, ensuring division by $f'(x_k)$ stays "
+                        r"well-defined close to the root."
+                    ),
+                    r"$e_k$ vs $s_k$ — true error vs observable step": (
+                        r"$e_k = x_k - x^*$ is signed and requires knowing $x^*$, whereas "
+                        r"$s_k = \lvert x_{k+1} - x_k \rvert$ is non-negative and computed purely "
+                        r"from consecutive iterates. Both share the units of $x$, and $s_k$ "
+                        r"replaces $\lvert e_k \rvert$ when measuring $p$ without an exact root."
+                    ),
+                    r"$\xi$ — Taylor remainder point": (
+                        r"$\xi$ is an unspecified real number strictly between $x_k$ and $x^*$ "
+                        r"supplied by Taylor's theorem, and it changes at every step $k$. Only "
+                        r"the fact that $\xi \to x^*$ as $x_k \to x^*$ is needed."
+                    ),
+                    r"$p$ and $C$ — iteration order and asymptotic constant": (
+                        r"Unlike M01 §3's step-size error $C h^p$, here error decays from one "
+                        r"iterate to the next via $\lvert e_{k+1} \rvert \approx C \lvert e_k \rvert^p$. "
+                        r"The order $p > 0$ is dimensionless, while $C$ carries units of $x^{1-p}$ "
+                        r"so both sides have the units of $x$."
+                    ),
+                    r"$\delta$ — relative error in $f'$": (
+                        r"$\delta$ is dimensionless and models replacing $f'(x_k)$ with "
+                        r"$(1 + \delta) f'(x_k)$, as from a finite-difference derivative or a "
+                        r"coding slip. Setting $\delta = 0$ recovers exact Newton; $\delta = -1$ "
+                        r"would zero out the denominator."
+                    ),
+                },
+            ),
+            mo.md(r"""
+            Bisection ignores the size of $f$. At $x_0 = 1$, $f(1) = -1$ and $f'(1) = 2$: the curve is
+            one unit below the axis and climbing at slope 2, so the straight line that matches it there
+            reaches zero half a unit to the right, at 1.5. That line is the tangent
 
-    Bisection ignores the size of $f$. At $x_0 = 1$, $f(1) = -1$ and $f'(1) = 2$: the curve is
-    one unit below the axis and climbing at slope 2, so the straight line that matches it there
-    reaches zero half a unit to the right, at 1.5. That line is the tangent
+            $$
+            y = f(x_k) + f'(x_k)(x - x_k),
+            $$
 
-    $$
-    y = f(x_k) + f'(x_k)(x - x_k),
-    $$
+            and setting $y = 0$ gives **Newton's step**
 
-    and setting $y = 0$ gives **Newton's step**
+            $$
+            x_{k+1} = x_k - \frac{f(x_k)}{f'(x_k)}.
+            $$
 
-    $$
-    x_{k+1} = x_k - \frac{f(x_k)}{f'(x_k)}.
-    $$
+            **Why it is fast.** Write $e_k = x_k - x^*$. Taylor's theorem about $x_k$, evaluated at the
+            root, gives $0 = f(x_k) - f'(x_k)\, e_k + \tfrac12 f''(\xi)\, e_k^2$ for some $\xi$ between
+            $x_k$ and $x^*$. Divide by $f'(x_k)$ and subtract from the step:
 
-    **Why it is fast.** Write $e_k = x_k - x^*$. Taylor's theorem about $x_k$, evaluated at the
-    root, gives $0 = f(x_k) - f'(x_k)\, e_k + \tfrac12 f''(\xi)\, e_k^2$ for some $\xi$ between
-    $x_k$ and $x^*$. Divide by $f'(x_k)$ and subtract from the step:
+            $$
+            e_{k+1} = \frac{f''(\xi)}{2 f'(x_k)}\, e_k^2 \;\longrightarrow\; \frac{f''(x^*)}{2 f'(x^*)}\, e_k^2 .
+            $$
 
-    $$
-    e_{k+1} = \frac{f''(\xi)}{2 f'(x_k)}\, e_k^2 \;\longrightarrow\; \frac{f''(x^*)}{2 f'(x^*)}\, e_k^2 .
-    $$
+            For $x^2 - 2$ the constant is $2 / (2 \cdot 2\sqrt2) = 1/(2\sqrt2)$.
 
-    For $x^2 - 2$ the constant is $2 / (2 \cdot 2\sqrt2) = 1/(2\sqrt2)$.
+            **Measuring the order of an iteration.** If $e_{k+1} \approx C e_k^p$, then
+            $\log e_{k+1} = \log C + p \log e_k$; subtract the same line one step earlier and $C$ goes:
 
-    **Measuring the order of an iteration.** If $e_{k+1} \approx C e_k^p$, then
-    $\log e_{k+1} = \log C + p \log e_k$; subtract the same line one step earlier and $C$ goes:
+            $$
+            p \approx \frac{\log (e_{k+1} / e_k)}{\log (e_k / e_{k-1})}.
+            $$
 
-    $$
-    p \approx \frac{\log (e_{k+1} / e_k)}{\log (e_k / e_{k-1})}.
-    $$
-
-    This is M01 §3 with the iteration count in place of halving $h$. With no exact root, use the
-    steps $s_k = |x_{k+1} - x_k|$ in place of $e_k$, as M01 §4 used differences between runs.
-    """)
+            This is M01 §3 with the iteration count in place of halving $h$. With no exact root, use the
+            steps $s_k = |x_{k+1} - x_k|$ in place of $e_k$, as M01 §4 used differences between runs.
+            """),
+        ]
+    )
 
 
 @app.cell
@@ -453,7 +570,55 @@ def _(learn, mo):
         [
             mo.md(r"""
             ## 3. Far from the root: basins, cycles and divergence
-
+            """),
+            learn.setting(
+                r"Given a differentiable $f : \mathbb{R} \to \mathbb{R}$ with roots "
+                r"$Z = f^{-1}(0)$, and a start $x_0 \in \mathbb{R}$, find whether the Newton "
+                r"sequence $x_{k+1} = N(x_k)$ converges, and to which root; that is, find the basin "
+                r"$B(r) = \{x_0 \in \mathbb{R} : x_k \to r\}$ of each $r \in Z$.",
+                ("f", "\\mathbb{R} \\to \\mathbb{R}", "here $x^3 - x$; later $x^3 - 2x + 2$ and $\\arctan x$"),
+                ("Z", "\\subset \\mathbb{R}", "the roots of $f$; for $x^3 - x$, $\\{-1, 0, 1\\}$"),
+                ("N", "\\{x : f'(x) \\ne 0\\} \\to \\mathbb{R}", "the Newton map $x - f(x)/f'(x)$"),
+                ("x_0", "[-2, 2]", "the start; the slider sets it"),
+                ("x_k", "\\mathbb{R}", "the $k$-th iterate, $N$ applied $k$ times to $x_0$"),
+                ("B(r)", "\\subset \\mathbb{R}", "the basin of attraction of the root $r$ (the unknown)"),
+                ("x_c", "(1, 2)", "for $\\arctan x$: the start that $N$ maps to $-x_c$"),
+                connects=(
+                    r"A differentiable map $f : \mathbb{R} \to \mathbb{R}$ defines both its zero "
+                    r"set $Z = f^{-1}(0)$ and the Newton iteration map $N(x) = x - f(x)/f'(x)$ "
+                    r"wherever $f'(x) \ne 0$. Choosing a start $x_0 \in [-2, 2]$ and applying $N$ "
+                    r"repeatedly generates the sequence $x_k = N^k(x_0)$ in the units of $x$. "
+                    r"Classifying starts by their limit divides $\mathbb{R}$ into the unknown "
+                    r"basins of attraction $B(r)$ for each $r \in Z$, alongside starts that hit "
+                    r"$f'(x) = 0$, cycle (such as $\pm x_c$ for $\arctan x$), or diverge."
+                ),
+                notes={
+                    r"$Z = f^{-1}(0)$ — zero set (pre-image of $0$)": (
+                        r"$f^{-1}(0)$ means the pre-image $\{x \in \mathbb{R} : f(x) = 0\}$, not "
+                        r"an inverse function of $f$. Every root $r \in Z$ with $f'(r) \ne 0$ is "
+                        r"a fixed point of $N$, because $N(r) = r - 0/f'(r) = r$."
+                    ),
+                    r"$N : \{x : f'(x) \ne 0\} \to \mathbb{R}$ — the Newton map and its domain": (
+                        r"$N$ is undefined at stationary points where $f'(x) = 0$, because a "
+                        r"horizontal tangent never meets the axis. Iterating $N$ composes it with "
+                        r"itself ($x_1 = N(x_0)$, $x_2 = N(N(x_0))$, …) as long as no iterate "
+                        r"lands where $f' = 0$."
+                    ),
+                    r"$B(r)$ — basin of attraction": (
+                        r"For each root $r \in Z$, $B(r)$ collects every start $x_0 \in \mathbb{R}$ "
+                        r"whose iterates $x_k$ converge to $r$. Basins of distinct roots cannot "
+                        r"overlap, and their union need not cover all of $\mathbb{R}$ because "
+                        r"some starts fail to converge."
+                    ),
+                    r"$x_c$ — symmetric 2-cycle threshold for $\arctan x$": (
+                        r"For the odd function $f(x) = \arctan x$, $x_c \in (1, 2)$ is the "
+                        r"positive start satisfying $N(x_c) = -x_c$; by symmetry $N(-x_c) = x_c$, "
+                        r"so starting at $x_c$ bounces between $x_c$ and $-x_c$ forever. It marks "
+                        r"a boundary between different long-term behaviours of $N$ on $\arctan x$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             §2's rate is local: it needs $x_k$ and $\xi$ near $x^*$. Far away the tangent can
             point anywhere. Take $f(x) = x^3 - x$, with roots $-1$, 0 and 1. Each root has a
             **basin of attraction**, the set of starts from which Newton reaches it.
@@ -575,7 +740,58 @@ def _(learn, mo):
         [
             mo.md(r"""
             ## 4. Multiple roots: Newton goes linear
-
+            """),
+            learn.setting(
+                r"Given $f(x) = (x - x^*)^m g(x)$ with $g$ smooth, $g(x^*) \ne 0$ and $m \ge 1$ "
+                r"(a multiple root when $m \ge 2$), "
+                r"and Newton's iterates $x_k$ from $x_0$, find how $e_{k+1}$ depends on $e_k$ near "
+                r"$x^*$, and the limiting ratio $\rho$ where one exists.",
+                ("f", "C^\\infty(\\mathbb{R})", "here $(x - 1)^m (x + 2)$"),
+                ("x^*", "\\mathbb{R}", "the multiple root; here $1$"),
+                ("m", "\\{1, 2, 3, 4\\}", "the multiplicity of $x^*$; the slider sets it"),
+                ("g", "C^\\infty(\\mathbb{R})", "the factor left after removing $(x - x^*)^m$; here $x + 2$"),
+                ("x_k", "\\mathbb{R}", "the $k$-th iterate; $x_0 = 2$"),
+                ("e_k", "\\mathbb{R}", "the error $x_k - x^*$"),
+                ("\\rho", "[0, 1]", "the limit of $\\lvert e_{k+1} \\rvert / \\lvert e_k \\rvert$ (the unknown)"),
+                ("\\epsilon", "\\mathbb{F}", "machine epsilon, $2^{-52}$, for the floor in the reveal"),
+                connects=(
+                    r"Factoring $f \in C^\infty(\mathbb{R})$ near a root $x^*$ as "
+                    r"$f(x) = (x - x^*)^m g(x)$ with $g(x^*) \ne 0$ separates the integer "
+                    r"multiplicity $m$ from the non-vanishing smooth factor $g$. Running Newton "
+                    r"from $x_0 = 2$ generates iterates $x_k$ and errors $e_k = x_k - x^*$ (in the "
+                    r"units of $x$), whose dimensionless ratios $\lvert e_{k+1} \rvert / \lvert e_k \rvert$ "
+                    r"determine the unknown limiting ratio $\rho \in [0, 1]$. Comparing exact "
+                    r"behaviour against double-precision evaluation then shows how machine "
+                    r"epsilon $\epsilon$ limits how close $x_k$ can get to $x^*$."
+                ),
+                notes={
+                    r"$m$ and $g$ — multiplicity and the non-vanishing factor": (
+                        r"$m \in \{1, 2, 3, 4\}$ is the highest power of $(x - x^*)$ dividing "
+                        r"$f(x)$, and $g(x^*) \ne 0$ ensures no extra factor of $(x - x^*)$ is "
+                        r"hidden inside $g$. When $m = 1$ the root is simple ($f'(x^*) \ne 0$); "
+                        r"when $m \ge 2$ both $f(x^*)$ and $f'(x^*)$ vanish."
+                    ),
+                    r"$C^\infty(\mathbb{R})$ — infinitely differentiable functions": (
+                        r"Polynomials such as $(x - 1)^m (x + 2)$ have continuous derivatives of "
+                        r"all orders on $\mathbb{R}$, placing $f$ and $g$ in $C^\infty(\mathbb{R})$. "
+                        r"This guarantees every derivative needed around $x^*$ exists and is continuous."
+                    ),
+                    r"$\rho \in [0, 1]$ — limiting error ratio": (
+                        r"$\rho = \lim_{k \to \infty} \lvert e_{k+1} \rvert / \lvert e_k \rvert$ "
+                        r"is dimensionless. A limit $\rho = 0$ means the step-to-step reduction "
+                        r"factor shrinks to zero with the error (as at §2's simple root), whereas "
+                        r"$0 < \rho < 1$ means each step multiplies the error by a constant factor $\rho$."
+                    ),
+                    r"$\epsilon$ — floating-point floor near a multiple root": (
+                        r"Although the iterates are analysed in $\mathbb{R}$, evaluating an "
+                        r"expanded polynomial in doubles $\mathbb{F}$ adds rounding errors of "
+                        r"size proportional to $\epsilon$. Because $(x - x^*)^m$ flattens near "
+                        r"$x^*$, rounding noise can swamp $f(x)$ well before $\lvert e_k \rvert$ "
+                        r"reaches $\epsilon$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             §2 divided by $f'(x^*)$. At a root where the curve touches the axis instead of
             crossing it, $f'(x^*) = 0$ too. Take $f(x) = (x-1)^2(x+2)$, which touches zero at 1.
             """),
@@ -697,7 +913,57 @@ def _(learn, mo):
         [
             mo.md(r"""
             ## 5. The secant method: no derivative
-
+            """),
+            learn.setting(
+                r"Given $f \in C^2(\mathbb{R})$ with a simple root $x^*$ and two starts "
+                r"$x_0, x_1$, using values of $f$ only, find iterates $x_k \to x^*$, the order "
+                r"$p$ of the iteration, and which of it and Newton reaches a given error with less "
+                r"work $W$.",
+                ("f", "C^2(\\mathbb{R})", "here $x^2 - 2$"),
+                ("x^*", "\\mathbb{R}", "the simple root; here $\\sqrt2$"),
+                ("x_0, x_1", "\\mathbb{R}", "the two starts; here $1$ and $2$"),
+                ("x_k", "\\mathbb{R}", "the $k$-th iterate"),
+                ("e_k", "\\mathbb{R}", "the error $x_k - x^*$"),
+                ("p", "(0, \\infty)", "the observed order (the unknown)"),
+                ("c", "[0, 2]", "the cost of one $f'$, in evaluations of $f$; the slider sets it"),
+                ("W", "[0, \\infty)", "the work so far, in evaluations of $f$"),
+                ("[a, b]", "\\subset \\mathbb{R}", "a bracket with $f(a) f(b) < 0$, for Brent's method; here $[1, 2]$"),
+                connects=(
+                    r"Using only values of $f \in C^2(\mathbb{R})$ and two starts "
+                    r"$x_0, x_1 \in \mathbb{R}$, the secant rule constructs $x_{k+1}$ from the "
+                    r"line through $(x_{k-1}, f(x_{k-1}))$ and $(x_k, f(x_k))$, producing errors "
+                    r"$e_k = x_k - x^*$ in the units of $x$. Those errors give the unknown "
+                    r"dimensionless order $p$ and let us plot error against work $W$ (measured "
+                    r"in evaluations of $f$), with the slider $c$ pricing one Newton derivative "
+                    r"$f'$ relative to $f$. Pairing a sign-change bracket $[a, b]$ with "
+                    r"derivative-free interpolation then leads to Brent's method."
+                ),
+                notes={
+                    r"$x_0, x_1$ — why two starts are needed": (
+                        r"Replacing $f'(x_k)$ with the secant slope "
+                        r"$(f(x_k) - f(x_{k-1})) / (x_k - x_{k-1})$ needs two distinct starts "
+                        r"$x_0 \ne x_1$ with $f(x_0) \ne f(x_1)$ before the first step. Unlike "
+                        r"bisection's $[a, b]$, $x_0$ and $x_1$ do not have to bracket the root."
+                    ),
+                    r"$c$ and $W$ — relative derivative cost and total work": (
+                        r"Both $c$ and $W$ are measured in units of one evaluation of $f$, "
+                        r"putting methods with different step costs on a common axis. Each secant "
+                        r"step reuses $f(x_{k-1})$ and adds $1$ to $W$, whereas each Newton step "
+                        r"computes both $f$ and $f'$ and adds $1 + c$."
+                    ),
+                    r"$p$ — observed order of the secant iteration": (
+                        r"As in §2, $p > 0$ is dimensionless and estimated from three successive "
+                        r"errors by $\log(\lvert e_{k+1} \rvert / \lvert e_k \rvert) / \log(\lvert e_k \rvert / \lvert e_{k-1} \rvert)$. "
+                        r"It measures convergence speed per iteration, before weighting by work $W$."
+                    ),
+                    r"$[a, b]$ — sign-change bracket for Brent's method": (
+                        r"Plain secant iterates can wander off without a bracket, just like plain "
+                        r"Newton. Brent's method starts from $[a, b]$ with $f(a) f(b) < 0$ (as in "
+                        r"§1) so every step stays inside a shrinking enclosure of $x^*$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Newton needs $f'$. Replace it by the slope of the line through the last two iterates:
 
             $$
@@ -826,7 +1092,74 @@ def _(mo):
         [
             mo.md(r"""
             ## 6. Safeguards and stopping
-
+            """),
+            learn.setting(
+                r"Given a differentiable $f : \mathbb{R} \to \mathbb{R}$ and a start $x_0$ from "
+                r"which plain Newton may diverge, find step lengths $\alpha_k \in (0, 1]$ such that "
+                r"$\lvert f(x_k + \alpha_k d_k) \rvert < \lvert f(x_k) \rvert$ at every step; and find "
+                r"a stopping test, in tolerances $\tau_f$, $\tau_x$ and a cap $K$, that bounds the "
+                r"error and not only the residual.",
+                ("f", "\\mathbb{R} \\to \\mathbb{R}", "here $\\arctan x$, root $0$; then $f_s$"),
+                ("x_0", "[0.5, 4]", "the start for $\\arctan x$; the slider sets it"),
+                ("d_k", "\\mathbb{R}", "the Newton direction $-f(x_k)/f'(x_k)$"),
+                ("\\alpha_k", "(0, 1]", "the step length; $x_{k+1} = x_k + \\alpha_k d_k$"),
+                ("x_c", "(1, 2)", "§3's critical start for $\\arctan x$"),
+                ("f_s", "\\mathbb{R} \\to \\mathbb{R}", "the rescaled $10^s (x^2 - 2)$, run from $x_0 = 3$"),
+                ("s", "\\{-10, \\dots, 10\\}", "the scale exponent; the slider sets it"),
+                ("\\tau_f", "(0, \\infty)", "the residual tolerance, in the units of $f$"),
+                ("\\tau_x", "(0, \\infty)", "the relative step tolerance, dimensionless"),
+                ("K", "\\mathbb{N}", "the cap on the number of steps; here $60$"),
+                ("\\rho", "[0, 1)", "the ratio $\\lvert e_{k+1} \\rvert / \\lvert e_k \\rvert$ of a linearly convergent run"),
+                ("r", "\\mathbb{R}^n \\to \\mathbb{R}^n", "in otkd: the residual vector, root at $r = 0$"),
+                ("J,\\ \\delta", "\\mathbb{R}^{n \\times n},\\ \\mathbb{R}^n", "in otkd: the Jacobian of $r$, and the Newton step solving $J \\delta = -r$"),
+                connects=(
+                    r"From a start $x_0$ (including beyond §3's threshold $x_c$ for $\arctan x$), "
+                    r"each step computes the Newton direction $d_k = -f(x_k)/f'(x_k)$ in the units "
+                    r"of $x$ and scales it by a dimensionless step length $\alpha_k \in (0, 1]$ "
+                    r"so $x_{k+1} = x_k + \alpha_k d_k$ reduces $\lvert f \rvert$; in otkd's "
+                    r"vector solver, the residual $r : \mathbb{R}^n \to \mathbb{R}^n$ and its "
+                    r"Jacobian $J \in \mathbb{R}^{n \times n}$ define the Newton step "
+                    r"$\delta \in \mathbb{R}^n$ via $J \delta = -r$. For stopping, the rescaled "
+                    r"family $f_s(x) = 10^s(x^2 - 2)$ contrasts a residual test in $\tau_f$ "
+                    r"(units of $f$) against a dimensionless relative step test in $\tau_x$, both "
+                    r"bounded by the step cap $K$ and adjusted by $\rho$ when convergence is linear."
+                ),
+                notes={
+                    r"$d_k$ and $\alpha_k$ — Newton direction vs step length": (
+                        r"$d_k = -f(x_k)/f'(x_k)$ is the full tangent step in the units of $x$, "
+                        r"while $\alpha_k \in (0, 1]$ is a dimensionless scaling factor. Taking "
+                        r"$\alpha_k = 1$ gives plain Newton; reducing $\alpha_k$ keeps the same "
+                        r"descent direction while preventing overshoot."
+                    ),
+                    r"$f_s$ and $s$ — rescaled test function": (
+                        r"Multiplying $x^2 - 2$ by $10^s$ leaves the roots $\pm \sqrt2$ and every "
+                        r"Newton direction $d_k = -f_s(x_k)/f_s'(x_k)$ unchanged because $10^s$ "
+                        r"cancels in the quotient. Sweeping $s \in \{-10, \dots, 10\}$ mimics "
+                        r"changing the units of $f$ across twenty orders of magnitude."
+                    ),
+                    r"$\tau_f$ vs $\tau_x$ — residual tolerance vs relative step tolerance": (
+                        r"$\tau_f$ is compared against $\lvert f(x_k) \rvert$, so it carries the "
+                        r"units of $f$ and shifts whenever $f$ is rescaled. $\tau_x$ is "
+                        r"dimensionless and tests $\lvert x_{k+1} - x_k \rvert < \tau_x (1 + \lvert x_{k+1} \rvert)$, "
+                        r"acting as an absolute tolerance near $0$ and a relative one for large $\lvert x \rvert$."
+                    ),
+                    r"$K$ and $\rho$ — iteration cap and linear-rate correction": (
+                        r"$K \in \mathbb{N}$ ensures the solver always terminates even when a "
+                        r"tolerance is unreachable due to scaling or rounding noise. When errors "
+                        r"shrink linearly with ratio $\rho \in [0, 1)$, a single step "
+                        r"$\lvert x_{k+1} - x_k \rvert$ underestimates the remaining error "
+                        r"whenever $\rho$ is close to $1$."
+                    ),
+                    r"$r$, $J$ and $\delta$ — multidimensional Newton in otkd": (
+                        r"In $n$ unknowns, the scalar function $f$ becomes a vector residual "
+                        r"$r : \mathbb{R}^n \to \mathbb{R}^n$, the derivative $f'$ becomes the "
+                        r"$n \times n$ Jacobian matrix $J$, and dividing by $f'$ becomes solving "
+                        r"$J \delta = -r$ for the vector step $\delta \in \mathbb{R}^n$. Do not "
+                        r"confuse this vector step $\delta$ with §2's scalar derivative error."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Far from the root Newton's *direction* is still right when its *length* is not.
             Along $d = -f(x)/f'(x)$,
 

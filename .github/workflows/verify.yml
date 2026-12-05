@@ -415,7 +415,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -470,14 +470,14 @@ jobs:
           fetch-depth: 2
 
       - id: changed
-        name: Did this push touch notebooks/ or solvers/otkd?
+        name: Did this push touch notebooks/, solvers/otkd or the otkd bundle?
         run: |
           base="$(git rev-parse HEAD^ 2>/dev/null || true)"
-          if [ -z "$base" ] || git diff --name-only "$base" HEAD -- notebooks solvers/otkd | grep -q .; then
+          if [ -z "$base" ] || git diff --name-only "$base" HEAD -- notebooks solvers/otkd books/maths-applied/docs/assets/data/otkd | grep -q .; then
             echo "run=yes" >> "$GITHUB_OUTPUT"
           else
             echo "run=no" >> "$GITHUB_OUTPUT"
-            echo "NOTE: notebooks/ and solvers/otkd unchanged; the notebook suite is skipped."
+            echo "NOTE: notebooks/, solvers/otkd and the otkd bundle unchanged; the notebook suite is skipped."
           fi
 
       - name: Set up uv
@@ -486,11 +486,20 @@ jobs:
         with:
           enable-cache: true
 
+      - name: Set up Node
+        if: steps.changed.outputs.run == 'yes'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
       - name: Install
         if: steps.changed.outputs.run == 'yes'
-        run: uv sync --project notebooks --frozen
+        run: |
+          uv sync --project notebooks --frozen
+          npm ci
 
-      - name: Rules, bank, spine, and every notebook headless
+      - name: Rules, bank, spine, and every notebook headless with KaTeX render checks
         if: steps.changed.outputs.run == 'yes'
         working-directory: notebooks
         run: uv run --frozen pytest -q -n 4

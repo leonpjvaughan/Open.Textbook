@@ -6,9 +6,7 @@ app = marimo.App(width="medium")
 
 @app.cell
 def _():
-    import json
     import math
-    import re
 
     import altair as alt
     import marimo as mo
@@ -29,7 +27,6 @@ def _():
         alt,
         diagnose,
         equilibrium,
-        json,
         learn,
         least_squares,
         math,
@@ -38,7 +35,6 @@ def _():
         np,
         otkd,
         pl,
-        re,
         sla,
     )
 
@@ -121,18 +117,10 @@ def _(learn, warm):
 
 
 @app.cell
-def _(json, learn, re):
-    REPO = learn.REPO
-    EXAMPLES = REPO / "solvers" / "otkd" / "examples"
-    DATA = REPO / "books" / "maths-applied" / "docs" / "assets" / "data"
-
-    def read_payload(path):
-        text = path.read_text(encoding="utf-8")
-        blocks = {}
-        for found in re.finditer(r"export const (\w+) = (.*?);\s*(?=export|\Z)", text, re.S):
-            blocks[found.group(1)] = json.loads(re.sub(r",\s*([\]}])", r"\1", found.group(2)))
-        return blocks
-
+def _(learn):
+    DATA = learn.corner.DATA
+    EXAMPLES = learn.corner.EXAMPLES
+    read_payload = learn.corner.read_payload
     return DATA, EXAMPLES, read_payload
 
 
@@ -251,14 +239,60 @@ def _(np):
 
 
 @app.cell
-def _(mo, square):
+def _(learn, mo, square):
     plane_start = mo.ui.slider(0.0, 0.8, value=0.6, step=0.02, label="starting height of the guess, z0 (m)")
     _s = square
     mo.vstack(
         [
-            mo.md(rf"""
+            mo.md(r"""
             ## 1. Where is the wheel: a square system, and Newton
-
+            """),
+            learn.setting(
+                r"Given the corner's rows $r(\cdot\,; \theta) : \mathbb{R}^n \to \mathbb{R}^m$ at a "
+                r"driver angle $\theta$, find the pose $q \in \mathbb{R}^n$ with $r(q; \theta) = 0$. "
+                r"In the plane, given two circles, find the upper ball joint $p \in \mathbb{R}^2$ "
+                r"with $F(p) = 0$, and say which of its roots Newton returns from $p_0$.",
+                (r"q", r"\mathbb{R}^n", "the unknowns: seven pose coordinates per moving body, a position (m) and a unit quaternion"),
+                (r"n,\ m", r"\mathbb{N}", "the numbers of unknowns and rows, as otkd's `check` reports them"),
+                (r"\theta", r"\mathbb{R}", "the driver: the lower arm's angle (rad), 0.1 here"),
+                (r"r", r"\mathbb{R}^n \to \mathbb{R}^m", "the rows: joint constraints, one driver row and one norm per quaternion"),
+                (r"J", r"\mathbb{R}^{m \times n}", "the Jacobian $\\partial r/\\partial q$"),
+                (r"\text{mobility},\ \text{redundancy}", r"\mathbb{N}", "$n$ minus the rank of the constraint rows; rows minus rank"),
+                (r"q_k,\ \Delta q", r"\mathbb{R}^n", "Newton's iterates and step, $J(q_k)\\,\\Delta q = -r(q_k)$"),
+                (r"e_k", r"[0, \infty)", "the error $\\lVert q_k - q^* \\rVert$ at a root $q^*$"),
+                (r"p = (x, z)", r"\mathbb{R}^2", "the upper ball joint in front view (m)"),
+                (r"c_1,\ c_2", r"\mathbb{R}^2", "the circles' centres: the upper arm's hinge axis and the lower ball joint (m)"),
+                (r"\rho_1,\ \rho_2", r"(0, \infty)", "their radii (m): the upper arm, and the upright between the ball joints"),
+                (r"F", r"\mathbb{R}^2 \to \mathbb{R}^2", "the two rules $F_i(p) = \\lVert p - c_i \\rVert^2 - \\rho_i^2$ (m²)"),
+                (r"p_0", r"\mathbb{R}^2", "the starting guess $(0.55, z_0)$, with $z_0$ on the slider"),
+                connects=r"Fixing the driver angle $\theta$ defines the 3-D residual map $r(\cdot\,; \theta) : \mathbb{R}^n \to \mathbb{R}^m$, whose Jacobian $J = \partial r/\partial q$ determines $\text{mobility}$ and $\text{redundancy}$. When $m = n$ and $J$ has full rank, Newton linearises $r(q_k + \Delta q) \approx 0$ into $J(q_k)\,\Delta q = -r(q_k)$ to reduce the error $e_k = \lVert q_k - q^* \rVert$. In the 2-D front-view slice, the same iteration maps the upper ball joint $p = (x, z)$ through the two circle equations $F(p) = 0$ set by centres $c_1, c_2$ and radii $\rho_1, \rho_2$, starting from $p_0$.",
+                notes={
+                    r"$q$ and the quaternion norms": (
+                        r"Each moving body carries $7$ coordinates: $3$ for position (m) and $4$ for a unit "
+                        r"quaternion describing orientation. Because a quaternion has one extra component, "
+                        r"$r$ includes one unit-norm row per moving body alongside the joint rows and the "
+                        r"driver row."
+                    ),
+                    r"$\text{mobility}$ versus $\text{redundancy}$": (
+                        r"$\text{mobility}$ is $n$ minus the rank of the constraint rows alone (the free "
+                        r"motions before the driver acts). $\text{redundancy}$ is total rows minus the rank "
+                        r"of all rows (spare equations); zero redundancy with $m = n$ makes the system square."
+                    ),
+                    r"$r$ (3-D) versus $F$ (2-D)": (
+                        r"$r : \mathbb{R}^n \to \mathbb{R}^m$ is otkd's full 3-D corner system at angle "
+                        r"$\theta$, whereas $F : \mathbb{R}^2 \to \mathbb{R}^2$ isolates the upper ball joint "
+                        r"$p = (x, z)$ as the intersection of two circles in front view. Writing "
+                        r"$F_i(p) = \lVert p - c_i \rVert^2 - \rho_i^2$ avoids square roots and gives "
+                        r"residual units of $\text{m}^2$."
+                    ),
+                    r"$p_0$ and multiple roots": (
+                        r"Two intersecting circles generically meet at two distinct points, both solving "
+                        r"$F(p) = 0$ to round-off. Which assembly Newton reaches depends on the starting "
+                        r"guess $p_0 = (0.55, z_0)$, not on the size of the residual."
+                    ),
+                },
+            ),
+            mo.md(rf"""
             Fix the lower arm's angle. The upper ball joint must then sit on a circle about the
             upper arm's hinge, and at a fixed distance from the lower ball joint. Two rules, two
             unknowns: a root problem. otkd writes the same corner in three dimensions: seven pose
@@ -357,14 +391,61 @@ def _(learn):
 
 
 @app.cell
-def _(mo, two_leg):
+def _(learn, mo, two_leg):
     drop_row = mo.ui.dropdown(two_leg["names"], value="uca-front.ty", label="drop this row")
     _t = two_leg
     mo.vstack(
         [
-            mo.md(rf"""
+            mo.md(r"""
             ## 2. A spare row: least squares, and the SVD that names it
-
+            """),
+            learn.setting(
+                r"Given the two-leg corner's rows $r : \mathbb{R}^n \to \mathbb{R}^m$ with $m > n$, "
+                r"find $q \in \mathbb{R}^n$ minimising $\phi(q) = \tfrac12 \lVert r(q) \rVert^2$, and "
+                r"find which rows are dependent: the vectors $u \in \mathbb{R}^m$ with "
+                r"$u^{\mathsf T} J = 0$.",
+                (r"q", r"\mathbb{R}^n", "the unknowns, as in §1: a position (m) and a unit quaternion per moving body"),
+                (r"n,\ m", r"\mathbb{N}", "the numbers of unknowns and rows"),
+                (r"r", r"\mathbb{R}^n \to \mathbb{R}^m", "§1's rows, with the upper hinge replaced by a front and a rear ball joint"),
+                (r"\phi", r"\mathbb{R}^n \to [0, \infty)", "the least-squares cost"),
+                (r"J", r"\mathbb{R}^{m \times n}", "the Jacobian $\\partial r/\\partial q$ at the answer"),
+                (r"\Delta q", r"\mathbb{R}^n", "the Gauss–Newton step, $J^{\\mathsf T} J\\,\\Delta q = -J^{\\mathsf T} r$"),
+                (r"U,\ \Sigma,\ V", r"\mathbb{R}^{m \times m},\ \mathbb{R}^{m \times n},\ \mathbb{R}^{n \times n}", "the SVD $J = U \\Sigma V^{\\mathsf T}$: $U$, $V$ orthogonal, $\\Sigma$ diagonal with the singular values $\\sigma_i \\ge 0$"),
+                (r"\ker J", r"\subseteq \mathbb{R}^n", "the right null space: motions the rows allow"),
+                (r"u \in \ker J^{\mathsf T}", r"\subseteq \mathbb{R}^m", "the left null space: weights under which a sum of rows vanishes identically"),
+                (r"\text{redundancy}", r"\mathbb{N}", "rows minus the rank of all rows"),
+                (r"J_{-i}", r"\mathbb{R}^{(m-1) \times n}", "$J$ with row $i$ dropped (the dropdown)"),
+                connects=r"Replacing the upper hinge with two ball joints adds rows so $m > n$; instead of solving $r(q) = 0$ directly, least squares minimises the scalar cost $\phi(q) = \tfrac12\lVert r(q)\rVert^2$ with Gauss–Newton steps $\Delta q$ built from $J = \partial r/\partial q$. At the solution, the SVD $J = U\Sigma V^{\mathsf T}$ separates $\ker J$ (allowed motions in $\mathbb{R}^n$) from $\ker J^{\mathsf T}$ (row dependencies in $\mathbb{R}^m$, counted by $\text{redundancy}$). Deleting row $i$ forms $J_{-i}$ so you can test which single row can be dropped without losing rank.",
+                notes={
+                    r"$\phi$ and the Gauss–Newton step $\Delta q$": (
+                        r"Minimising $\phi(q) = \tfrac12\lVert r(q)\rVert^2$ turns an over-determined system "
+                        r"into an unconstrained optimisation problem. Linearising "
+                        r"$r(q + \Delta q) \approx r(q) + J\,\Delta q$ yields the normal equations "
+                        r"$J^{\mathsf T} J\,\Delta q = -J^{\mathsf T} r$, which remain $n \times n$ even "
+                        r"though $J$ is $m \times n$."
+                    ),
+                    r"$U$, $\Sigma$ and $V$": (
+                        r"In the full SVD $J = U\Sigma V^{\mathsf T}$, $U \in \mathbb{R}^{m \times m}$ and "
+                        r"$V \in \mathbb{R}^{n \times n}$ are orthogonal, while $\Sigma \in \mathbb{R}^{m \times n}$ "
+                        r"is rectangular with the non-negative singular values $\sigma_i$ on its main "
+                        r"diagonal. Columns of $V$ span the pose space $\mathbb{R}^n$, and columns of $U$ "
+                        r"span the row space $\mathbb{R}^m$."
+                    ),
+                    r"$\ker J$ versus $\ker J^{\mathsf T}$": (
+                        r"A vector $v \in \ker J \subseteq \mathbb{R}^n$ satisfies $J v = 0$ and represents "
+                        r"an infinitesimal motion permitted by all rows (the right null space). A vector "
+                        r"$u \in \ker J^{\mathsf T} \subseteq \mathbb{R}^m$ satisfies $u^{\mathsf T} J = 0$ "
+                        r"and gives weights for a linear combination of rows that vanishes identically (the "
+                        r"left null space)."
+                    ),
+                    r"$J_{-i}$": (
+                        r"$J_{-i} \in \mathbb{R}^{(m-1) \times n}$ is $J$ with row $i$ removed. Checking the "
+                        r"rank of $J_{-i}$ across candidate rows distinguishes a redundant row from an "
+                        r"independent constraint."
+                    ),
+                },
+            ),
+            mo.md(rf"""
             Replace the upper arm's hinge by two ball joints, a front leg and a rear leg. A body
             held at two points can still turn about the line through them, so the second leg adds
             rows but no new restriction: {_t["rows"]} rows, $n = {_t["n"]}$ unknowns. All rows
@@ -467,14 +548,72 @@ def _(learn):
 
 
 @app.cell
-def _(compliant, mo, np):
+def _(compliant, learn, mo, np):
     _K = np.array([[1.0, 1.0], [1.0, 0.0]])
     toy_kkt = np.linalg.solve(_K, [2.0, 1.0])
-    _eig = np.linalg.eigvalsh(_K)
     _down, _side = compliant["loads"][0][2], compliant["loads"][1][0]
-    mo.md(rf"""
-    ## 3. A compliant joint: constrained minimisation and the KKT saddle point
-
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 3. A compliant joint: constrained minimisation and the KKT saddle point
+            """),
+            learn.setting(
+                r"Given the tie rod's compliance $c > 0$ and the loads $F$, find the pose "
+                r"$q \in \mathbb{R}^n$ minimising the energy $\Pi(q)$ subject to the rigid rows "
+                r"$\Phi(q) = 0$; equivalently, find $(q, \lambda) \in \mathbb{R}^n \times \mathbb{R}^m$ "
+                r"with $\nabla \Pi(q) + B^{\mathsf T} \lambda = 0$ and $\Phi(q) = 0$.",
+                (r"q", r"\mathbb{R}^n", "the unknowns: a position (m) and a unit quaternion per moving body"),
+                (r"\Phi", r"\mathbb{R}^n \to \mathbb{R}^m", "the rigid rows: joints, quaternion norms and the driver"),
+                (r"g", r"\mathbb{R}^n \to \mathbb{R}", "the tie rod's extension (m)"),
+                (r"c", r"(0, \infty)", "its compliance (m/N); the stiffness is $1/c$"),
+                (r"F,\ x(q)", r"\mathbb{R}^3 \text{ per load}", "the loads (N) and the positions of the points they act at (m); $F \\cdot x$ is their work (J)"),
+                (r"\Pi", r"\mathbb{R}^n \to \mathbb{R}", "the energy $g^2/(2c) - F \\cdot x$ (J)"),
+                (r"\lambda", r"\mathbb{R}^m", "the multipliers: the reaction in each rigid row"),
+                (r"L", r"\mathbb{R}^n \times \mathbb{R}^m \to \mathbb{R}", "the Lagrangian $\\Pi + \\lambda^{\\mathsf T} \\Phi$"),
+                (r"H", r"\mathbb{R}^{n \times n}", "the Hessian $\\nabla_q^2 L$"),
+                (r"B", r"\mathbb{R}^{m \times n}", "the rigid rows' Jacobian $\\Phi_q$"),
+                (r"a", r"\mathbb{R}^n", "the tie-rod row $\\nabla g$"),
+                (r"z", r"\ker B \subseteq \mathbb{R}^n", "a unit vector along the free motion"),
+                (r"K", r"\mathbb{R}^{(n+m) \times (n+m)}", "the KKT matrix, the Newton matrix of the stationarity equations"),
+                (r"k", r"(0, \infty)", "the penalty stiffness that replaces the multipliers (the slider)"),
+                (r"k_{\text{bush}}", r"(0, \infty)", "the stiffness of each bush component at the upper ball joint, swept in otkd's `double-wishbone-ubj` payload (MN/m)"),
+                (r"\kappa", r"[1, \infty)", "a condition number"),
+                (r"x,\ \lambda", r"\mathbb{R}", "in the book's smallest case only: minimise $\\tfrac12 x^2 - 2x$ subject to $x = 1$"),
+                connects=r"Turning the tie rod into a spring of compliance $c$ combines its extension $g(q)$ and the external work $F \cdot x(q)$ into the potential energy $\Pi(q) = g(q)^2/(2c) - F \cdot x(q)$ (J), minimised subject to the rigid rows $\Phi(q) = 0$. Pairing $\Pi$ with multipliers $\lambda$ in the Lagrangian $L = \Pi + \lambda^{\mathsf T}\Phi$ gives stationarity equations whose Newton matrix is the KKT matrix $K$, assembled from $H = \nabla_q^2 L$ and $B = \Phi_q$ (with tie-rod gradient $a = \nabla g$ and free-motion vector $z \in \ker B$). Replacing $\lambda$ by a penalty stiffness $k$ (or physical bush stiffness $k_{\text{bush}}$) gives an unconstrained formulation whose condition number $\kappa$ can be compared against $K$.",
+                notes={
+                    r"$c$ versus $k$ and $k_{\text{bush}}$": (
+                        r"Compliance $c$ has units $\text{m/N}$, the reciprocal of stiffness $1/c$ "
+                        r"($\text{N/m}$), and belongs to the physical tie-rod spring. By contrast, $k$ is a "
+                        r"numerical penalty stiffness placed on the rigid rows $\Phi$, while $k_{\text{bush}}$ "
+                        r"($\text{MN/m}$) is the physical bush stiffness swept in otkd's `double-wishbone-ubj` "
+                        r"payload."
+                    ),
+                    r"$\lambda$ and its sign": (
+                        r"Each entry of $\lambda \in \mathbb{R}^m$ is the Lagrange multiplier enforcing one "
+                        r"row of $\Phi(q) = 0$, carrying units of generalised reaction force (energy per unit "
+                        r"of that constraint row). Note that otkd's solver uses the opposite sign convention "
+                        r"for $\lambda$ from $L = \Pi + \lambda^{\mathsf T}\Phi$."
+                    ),
+                    r"$H$, $B$, $a$ and $z$": (
+                        r"$B = \Phi_q \in \mathbb{R}^{m \times n}$ linearises the rigid rows, while "
+                        r"$a = \nabla g \in \mathbb{R}^n$ is the tie-rod gradient (giving $a a^{\mathsf T}/c$ "
+                        r"as the Gauss–Newton part of $H$). A unit vector $z \in \ker B$ satisfies $B z = 0$, "
+                        r"pointing along the single free motion left by the rigid rows."
+                    ),
+                    r"$K$ and $\kappa$": (
+                        r"$K \in \mathbb{R}^{(n+m) \times (n+m)}$ packs $H$, $B$, $B^{\mathsf T}$ and an "
+                        r"$m \times m$ zero block into the Newton matrix for $(q, \lambda)$. The condition "
+                        r"number $\kappa \ge 1$ tracks linear-solve sensitivity, allowing a direct comparison "
+                        r"between $K$ and the penalised Hessian $H + k B^{\mathsf T} B$."
+                    ),
+                    r"$(x, \lambda)$ in the scalar example": (
+                        r"In the book's smallest case only, $x \in \mathbb{R}$ is a single scalar unknown "
+                        r"(not a 3-D load application point $x(q) \in \mathbb{R}^3$) and $\lambda \in \mathbb{R}$ "
+                        r"is the single multiplier enforcing $x = 1$."
+                    ),
+                },
+            ),
+            mo.md(rf"""
     Make the tie rod's length a spring of compliance $c = 10^{{{round(np.log10(compliant["c"]))}}}$
     m/N and load the wheel centre with {_down:.0f} N in $z$ and {_side:.0f} N in $x$ (the study
     file's loads). Now nothing
@@ -497,10 +636,10 @@ def _(compliant, mo, np):
     $\lambda$ is the reaction in every rigid row: the force comes out as part of the answer (otkd
     uses the opposite sign for $\lambda$). The book's smallest case: minimise
     $\tfrac12 x^2 - 2x$ subject to $x = 1$ gives $K = \begin{{bmatrix}} 1 & 1 \\ 1 & 0 \end{{bmatrix}}$,
-    solved by $x = {toy_kkt[0]:.0f}$, $\lambda = {toy_kkt[1]:.0f}$. Its eigenvalues are
-    {_eig[0]:.3f} and {_eig[1]:.3f}: one of each sign. The solution is a minimum in $x$ and a
-    maximum in $\lambda$, a **saddle point**.
-    """)
+    solved by $x = {toy_kkt[0]:.0f}$, $\lambda = {toy_kkt[1]:.0f}$.
+    """),
+        ]
+    )
     return
 
 
@@ -539,10 +678,14 @@ def _(compliant, inertia_pred, inertia_q, learn, mo, np):
     _e = np.linalg.eigvalsh(kkt_K)
     _tol = 1e-9 * np.abs(_e).max()
     _null = np.linalg.svd(_B)[2][-1]
+    _toy = np.linalg.eigvalsh(np.array([[1.0, 1.0], [1.0, 0.0]]))
     learn.reveal(
         inertia_q,
         inertia_pred.value,
         mo.md(
+            f"The book's smallest case first: its $K$ has eigenvalues {_toy[0]:.3f} and "
+            f"{_toy[1]:.3f}, one of each sign. The solution is a minimum in $x$ and a maximum in "
+            "$\\lambda$, a **saddle point**.\n\n"
             f"Built from otkd's Jacobian at the design pose, with $H = a a^{{\\mathsf T}}/c$ (the "
             f"Gauss–Newton part of the spring's Hessian; $a$ is the tie-rod row): "
             f"**{int((_e > _tol).sum())} positive, {int((_e < -_tol).sum())} negative, "
@@ -643,7 +786,7 @@ def _(learn):
 
 
 @app.cell
-def _(bounce_payload, car_mass, mo, np):
+def _(bounce_payload, car_mass, learn, mo, np):
     _rows = bounce_payload["rows"]
     _t = np.array([r["t"] for r in _rows])
     _travel = np.array([r["travel"] for r in _rows])
@@ -653,9 +796,70 @@ def _(bounce_payload, car_mass, mo, np):
     _meta = bounce_payload["meta"]
     bounce_step = _meta["duration"] / (_meta["steps"] - 1)
     unsprung = car_mass["lca"] + car_mass["uca"] + car_mass["up"]
-    mo.md(rf"""
-    ## 4. A moving corner: time stepping, stiffness and modes
-
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 4. A moving corner: time stepping, stiffness and modes
+            """),
+            learn.setting(
+                r"Given the mass matrix $M$, the applied forces $f$, the rows $\Phi$ and a start "
+                r"$(q_0, \dot q_0)$, find $q : [0, T] \to \mathbb{R}^n$ and "
+                r"$\lambda : [0, T] \to \mathbb{R}^m$ with $M \ddot q = f - \Phi_q^{\mathsf T} \lambda$ "
+                r"and $\Phi(q(t)) = 0$ for all $t$. For the two-mass sketch, given "
+                r"$m_s, m_u, k_s, k_t$, find the largest step $h$ at which RK4 on $\dot y = A y$ "
+                r"stays bounded.",
+                (r"t,\ T", r"[0, T],\ (0, \infty)", "time and the run's duration (s)"),
+                (r"q", r"[0, T] \to \mathbb{R}^n", "the pose coordinates: a position (m) and a unit quaternion per moving body"),
+                (r"M", r"\mathbb{R}^{n \times n}", "otkd's mass matrix (kg, and kg m² for rotations)"),
+                (r"f", r"\mathbb{R}^n", "the applied forces (N, and N m for moments)"),
+                (r"\Phi,\ \Phi_q", r"\mathbb{R}^n \to \mathbb{R}^m,\ \mathbb{R}^{m \times n}", "the rows, including the tyre's contact plane, and their Jacobian"),
+                (r"\lambda", r"[0, T] \to \mathbb{R}^m", "the multipliers: the constraint forces"),
+                (r"\gamma", r"\mathbb{R}^m", "the right side of $\\Phi_q \\ddot q = \\gamma$, from differentiating $\\Phi = 0$ twice"),
+                (r"h", r"(0, \infty)", "the time step (s; the slider is in ms)"),
+                (r"m_s,\ m_u", r"(0, \infty)", "the sketch's chassis and unsprung masses (kg), from otkd"),
+                (r"k_s,\ k_t", r"(0, \infty)", "the wheel rate, 25 kN/m, and the tyre rate on the slider (N/m)"),
+                (r"M,\ K", r"\mathbb{R}^{2 \times 2}", "in the sketch only: $\\operatorname{diag}(m_s, m_u)$ (kg) and the stiffness matrix of $k_s$ and $k_t$ (N/m)"),
+                (r"y", r"\mathbb{R}^4", "the sketch's state: chassis and wheel displacements (m) and velocities (m/s)"),
+                (r"A", r"\mathbb{R}^{4 \times 4}", "the first-order system matrix, $\\dot y = A y$"),
+                (r"\omega_j,\ v_j", r"(0, \infty),\ \mathbb{R}^2", "the modes: $K v_j = \\omega_j^2 M v_j$ (rad/s); $\\omega_{\\max}$ is the largest"),
+                (r"\mu", r"\mathbb{C}", "an eigenvalue of $A$"),
+                (r"R", r"\mathbb{C} \to \mathbb{C}", "RK4's stability function: one step multiplies a mode by $R(h\\mu)$"),
+                (r"\nu", r"\mathbb{R}", "a real argument, $R(i\\nu)$ on the imaginary axis"),
+                connects=r"In otkd's moving corner, mass $M$, applied forces $f$ and constraints $\Phi(q) = 0$ couple into $M\ddot q = f - \Phi_q^{\mathsf T}\lambda$ over $t \in [0, T]$; differentiating $\Phi = 0$ twice gives $\Phi_q\ddot q = \gamma$ so each RK4 stage solves a linear system for $(\ddot q, \lambda)$. In the two-mass sketch, chassis and unsprung masses $(m_s, m_u)$ and spring rates $(k_s, k_t)$ build $2 \times 2$ matrices $M, K$ (with modes $\omega_j, v_j$) and the first-order system $\dot y = A y$ (with eigenvalues $\mu$). Stepping with RK4 at step $h$ scales each eigenmode by $R(h\mu)$, evaluated along the imaginary axis as $R(i\nu)$ to test boundedness.",
+                notes={
+                    r"$M$ and $K$: full corner versus sketch": (
+                        r"In the full DAE, $M \in \mathbb{R}^{n \times n}$ is otkd's mass matrix (kg for "
+                        r"translations, $\text{kg m}^2$ for rotations). In the two-mass sketch only, "
+                        r"$M = \operatorname{diag}(m_s, m_u) \in \mathbb{R}^{2 \times 2}$ and "
+                        r"$K \in \mathbb{R}^{2 \times 2}$ are the 2-DOF mass and stiffness matrices (not "
+                        r"§3's KKT matrix)."
+                    ),
+                    r"$\gamma$ in $\Phi_q \ddot q = \gamma$": (
+                        r"Differentiating $\Phi(q(t)) = 0$ once gives $\Phi_q \dot q = 0$, and differentiating "
+                        r"again gives $\Phi_q \ddot q + (\Phi_q \dot q)_q \dot q = 0$. The vector "
+                        r"$\gamma = -(\Phi_q \dot q)_q \dot q \in \mathbb{R}^m$ collects those "
+                        r"velocity-dependent terms on the right-hand side."
+                    ),
+                    r"$y$ and $A$": (
+                        r"Stacking the chassis and wheel displacements (m) above their velocities (m/s) forms "
+                        r"the state vector $y \in \mathbb{R}^4$. Writing the second-order sketch in "
+                        r"first-order form $\dot y = A y$ builds the $4 \times 4$ matrix $A$ with "
+                        r"$-M^{-1}K$ in its lower-left block and $I_2$ in its upper-right block."
+                    ),
+                    r"$\omega_j$ versus $\mu$ and $\nu$": (
+                        r"Each generalised eigenpair $K v_j = \omega_j^2 M v_j$ gives a real angular "
+                        r"frequency $\omega_j > 0$ (rad/s) and mode shape $v_j \in \mathbb{R}^2$. For an "
+                        r"undamped sketch the eigenvalues $\mu \in \mathbb{C}$ of $A$ are purely imaginary, "
+                        r"and $\nu \in \mathbb{R}$ is the dimensionless argument when evaluating $R(i\nu)$."
+                    ),
+                    r"$h$ (s versus ms) and $R$": (
+                        r"The time step $h$ enters $R(h\mu)$ in seconds so $h\mu$ is dimensionless, while "
+                        r"the interactive slider displays $h$ in milliseconds. $R(z)$ is RK4's degree-4 "
+                        r"polynomial stability function approximating $e^z$."
+                    ),
+                },
+            ),
+            mo.md(rf"""
     Give the corner mass and release it. The equations become
     $M\ddot q = f - \Phi_q^{{\mathsf T}}\lambda$ with $\Phi(q) = 0$: a differential-algebraic
     system, because the constraints have no time derivative of their own. otkd differentiates
@@ -675,10 +879,12 @@ def _(bounce_payload, car_mass, mo, np):
     chassis, and {unsprung:.1f} kg of arms and upright lumped at the wheel. The wheel rate
     $k_s = 25$ kN/m and the tyre rate $k_t$ are chosen for the sketch, not taken from otkd. The
     modes solve $K v = \omega^2 M v$ (M05), and RK4 applied to $\dot y = A y$ multiplies each
-    mode by $R(h\lambda)$ with $R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24$. For an undamped mode
-    $\lambda = i\omega$ and $|R(iy)|^2 = 1 - y^6/72 + y^8/576$, which stays at or below 1 only
-    while $y^2 \le 8$: **stable for $h\omega \le 2\sqrt2$**, for every mode at once.
-    """)
+    mode by $R(h\mu)$ with $R(z) = 1 + z + z^2/2 + z^3/6 + z^4/24$. For an undamped mode
+    $\mu = i\omega$ and $|R(i\nu)|^2 = 1 - \nu^6/72 + \nu^8/576$, which stays at or below 1 only
+    while $\nu^2 \le 8$: **stable for $h\omega \le 2\sqrt2$**, for every mode at once.
+    """),
+        ]
+    )
     return bounce_step, unsprung
 
 
@@ -808,7 +1014,7 @@ def _(learn):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     fault = mo.ui.dropdown(
         [
             "Jacobian frozen at the start",
@@ -823,18 +1029,52 @@ def _(mo):
         [
             mo.md(r"""
             ## 5. Symptoms, and the diagnosis they point to
-
+            """),
+            learn.setting(
+                r"Given rules $F : \mathbb{R}^2 \to \mathbb{R}^\ell$ and the start $p_0$, find "
+                r"$p^* \in \mathbb{R}^2$ with $F(p^*) = 0$, or the least-squares compromise when "
+                r"$\ell = 3$, by $p_{k+1} = p_k - \tilde J_k^{+} F(p_k)$. Then, from the residual "
+                r"history $(\eta_k)$ alone, find which fault was introduced.",
+                (r"p", r"\mathbb{R}^2", "the upper ball joint in front view (m), as in §1"),
+                (r"c_i,\ \rho_i", r"\mathbb{R}^2,\ (0, \infty)", "§1's centres and radii (m); a third rule $c_3$, $\\rho_3$ comes from otkd's point `tri`"),
+                (r"\ell", r"\{2, 3\}", "the number of rules"),
+                (r"F", r"\mathbb{R}^2 \to \mathbb{R}^\ell", "$F_i(p) = \\lVert p - c_i \\rVert^2 - \\rho_i^2$ (m²)"),
+                (r"J_F", r"\mathbb{R}^2 \to \mathbb{R}^{\ell \times 2}", "the true Jacobian, with rows $2(p - c_i)^{\\mathsf T}$"),
+                (r"\tilde J_k", r"\mathbb{R}^{\ell \times 2}", "the matrix the iteration uses at step $k$: $J_F(p_k)$ when healthy, otherwise the fault's"),
+                (r"A^{+}", r"\mathbb{R}^{2 \times \ell}", "the pseudo-inverse of $A$: the least-squares solve"),
+                (r"p_k", r"\mathbb{R}^2", "the iterates, from $p_0 = (0.60, 0.60)$"),
+                (r"\eta_k", r"[0, \infty)", "the residual $\\max_i \\lvert F_i(p_k) \\rvert$ (m²); the readout is the ratio $\\eta_{k+1}/\\eta_k$"),
+                (r"\text{faults}", r"\text{one at a time}", "$\\tilde J_k = J_F(p_0)$; $\\tilde J_k = \\tfrac12 J_F(p_k)$; $\\rho_3$ 1 mm too long; $c_2$ moved to put the two arms in line"),
+                connects=r"The $\ell$ circle rules $F : \mathbb{R}^2 \to \mathbb{R}^\ell$ ($\ell = 2$ for the baseline corner, $\ell = 3$ when adding the third centre `tri`) have true Jacobian $J_F(p)$. Starting at $p_0 = (0.60, 0.60)$, each step advances $p_{k+1} = p_k - \tilde J_k^{+} F(p_k)$ using the possibly faulted matrix $\tilde J_k$ and its pseudo-inverse $A^{+}$. Recording the max-norm residual $\eta_k = \max_i \lvert F_i(p_k) \rvert$ and its step-to-step ratios $\eta_{k+1}/\eta_k$ produces a trace from which the active fault can be diagnosed.",
+                notes={
+                    r"$J_F$ versus $\tilde J_k$": (
+                        r"$J_F(p) \in \mathbb{R}^{\ell \times 2}$ is the exact Jacobian of $F$ at $p$, with "
+                        r"rows $2(p - c_i)^{\mathsf T}$. $\tilde J_k$ is the matrix actually used at step "
+                        r"$k$: it equals $J_F(p_k)$ in the healthy run and carries a single deliberate defect "
+                        r"otherwise."
+                    ),
+                    r"$A^{+}$ (the pseudo-inverse)": (
+                        r"When $\ell = 2$ and $\tilde J_k$ is nonsingular, $\tilde J_k^{+} = \tilde J_k^{-1}$ "
+                        r"gives the ordinary Newton step. When $\ell = 3$ (over-determined) or $\tilde J_k$ "
+                        r"loses rank, $A^{+}$ computes the minimum-norm least-squares step (`np.linalg.lstsq`)."
+                    ),
+                    r"$\eta_k$ and the ratio $\eta_{k+1}/\eta_k$": (
+                        r"$\eta_k = \max_i \lvert F_i(p_k) \rvert$ has units of $\text{m}^2$ because each "
+                        r"$F_i$ compares squared distances. The dimensionless ratio $\eta_{k+1}/\eta_k$ "
+                        r"measures how the residual changes from one iteration to the next."
+                    ),
+                    r"The four faults": (
+                        r"Each fault alters one ingredient at a time: freezing $\tilde J_k = J_F(p_0)$, "
+                        r"dropping the factor of $2$ so $\tilde J_k = \tfrac12 J_F(p_k)$, adding an "
+                        r"inconsistent third rule ($\ell = 3$ with $\rho_3$ lengthened by $1$ mm), or moving "
+                        r"$c_2$ so the two circles are tangent (arms in line, a toggle)."
+                    ),
+                },
+            ),
+            mo.md(r"""
             A wrong solve has a shape, and the residual history is where it shows. The two-circle
-            corner from §1, started from $(0.60, 0.60)$, with one fault at a time:
-
-            | what you see | first suspect | first check |
-            |---|---|---|
-            | the residual falls by a fixed factor per step | an approximate or stale Jacobian; a singular one at the root | the Jacobian against finite differences; rank at the answer |
-            | the residual alternates and never settles | a step too large: a Jacobian wrong by a factor, or a fold | the Jacobian by differences; damping or a line search |
-            | the residual stalls at a floor | inconsistent rows, or the wrong model | the residual row by row; the SVD's dependent rows |
-            | the rank drops | a redundant row (left null space) or a lost constraint or toggle (right null space) | which side of the SVD the zero is on |
-            | the time step collapses, or the run blows up | a stiff mode and an explicit method | the eigenvalues; an implicit method or a constraint |
-            | energy grows with no source | a non-conservative scheme or a missing term | halve $h$: the drift must fall at the method's order |
+            corner from §1, started from $(0.60, 0.60)$, with one fault at a time. Pick a
+            fault, and predict first.
             """),
             fault,
         ]
@@ -932,6 +1172,21 @@ def _(
                     "of 1 with alternating values is an overshoot. A ratio of 1 at a fixed level is a "
                     "floor: least squares has found the best compromise between rules that disagree."
                 ),
+                mo.md(
+                    r"""
+                    **Symptoms, and the first suspect for each.** The same reading extends past
+                    the residual to the rank, the time step and the energy.
+
+                    | what you see | first suspect | first check |
+                    |---|---|---|
+                    | the residual falls by a fixed factor per step | an approximate or stale Jacobian; a singular one at the root | the Jacobian against finite differences; rank at the answer |
+                    | the residual alternates and never settles | a step too large: a Jacobian wrong by a factor, or a fold | the Jacobian by differences; damping or a line search |
+                    | the residual stalls at a floor | inconsistent rows, or the wrong model | the residual row by row; the SVD's dependent rows |
+                    | the rank drops | a redundant row (left null space) or a lost constraint or toggle (right null space) | which side of the SVD the zero is on |
+                    | the time step collapses, or the run blows up | a stiff mode and an explicit method | the eigenvalues; an implicit method or a constraint |
+                    | energy grows with no source | a non-conservative scheme or a missing term | halve $h$: the drift must fall at the method's order |
+                    """
+                ),
             ]
         ),
     )
@@ -943,15 +1198,62 @@ def _(learn):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     coupling = mo.ui.slider(0, 8, value=3, step=0.5, label="log10 a, the off-diagonal entry")
     mo.vstack(
         [
             mo.md(r"""
             ## 6. Is the answer right?
-
+            """),
+            learn.setting(
+                r"Given $A \in \mathbb{R}^{2 \times 2}$, $b \in \mathbb{R}^2$ and a computed "
+                r"$\hat x$, bound the relative error $\lVert \hat x - x \rVert / \lVert x \rVert$ by "
+                r"quantities known without $x$. Then, for the corner's own solves, find evidence "
+                r"that a computed answer is right when no exact solution is available.",
+                (r"a", r"[1, 10^8]", "the off-diagonal entry ($\\log_{10} a$ on the slider)"),
+                (r"A", r"\mathbb{R}^{2 \times 2}", "the matrix with rows $(1, a)$ and $(0, 1)$"),
+                (r"b", r"\mathbb{R}^2", "the right side $(a, 1)$; its second entry is perturbed by $10^{-10}$ before the solve"),
+                (r"x,\ \hat x", r"\mathbb{R}^2", "the exact solution $(0, 1)$ and the computed one"),
+                (r"r", r"\mathbb{R}^2", "the residual $b - A\\hat x$, against the unperturbed $b$"),
+                (r"\lVert \cdot \rVert", r"\mathbb{R}^2 \to [0, \infty)", "a vector norm and the matrix norm it induces"),
+                (r"\kappa(A)", r"[1, \infty)", "the condition number $\\lVert A \\rVert\\,\\lVert A^{-1} \\rVert$; the table uses the $\\infty$-norm"),
+                (r"J,\ \kappa(J)", r"\mathbb{R}^{m \times n},\ [1, \infty)", "§1's Jacobian at the answer and its condition number"),
+                (r"c,\ g,\ g/c", r"(0, \infty),\ \mathbb{R},\ \mathbb{R}", "§3's tie-rod compliance (m/N), extension (m) and force (N)"),
+                (r"h", r"(0, \infty)", "the RK4 step on §4's sketch (s)"),
+                (r"E", r"[0, T] \to [0, \infty)", "the sketch's energy (J), conserved by the exact motion"),
+                (r"\text{order}", r"\mathbb{R}", "$\\log_2$ of the ratio of successive errors as $h$ halves"),
+                connects=r"For the $2 \times 2$ linear system $Ax = b$ parameterised by $a$, perturbing $b_2$ by $10^{-10}$ gives a computed vector $\hat x$ whose residual $r = b - A\hat x$ and condition number $\kappa(A) = \lVert A \rVert\,\lVert A^{-1} \rVert$ bound the unknown relative error $\lVert \hat x - x \rVert / \lVert x \rVert$ without needing $x$. The same verification discipline extends to the corner's own solves: pairing §1's residual with $\kappa(J)$, checking §3's tie-rod force $g/c$ as compliance $c \to 0$, and tracking §4's conserved energy $E$ and empirical $\text{order}$ as RK4's step $h$ halves.",
+                notes={
+                    r"$r$ versus $\hat x - x$": (
+                        r"The residual $r = b - A\hat x$ measures how well $\hat x$ satisfies the equation "
+                        r"(always computable), whereas $\hat x - x$ measures how close $\hat x$ is to the "
+                        r"exact solution (unknown in practice). They are linked by $x - \hat x = A^{-1} r$, "
+                        r"which is where $\kappa(A)$ enters."
+                    ),
+                    r"$\lVert \cdot \rVert$ and $\kappa(A)$": (
+                        r"The error bound holds for any vector norm paired with its induced matrix norm "
+                        r"$\lVert A \rVert = \max_{v \ne 0} \lVert A v \rVert / \lVert v \rVert$. The "
+                        r"interactive table uses the $\infty$-norm (maximum absolute entry for vectors, "
+                        r"maximum absolute row sum for matrices), giving "
+                        r"$\kappa_\infty(A) = \lVert A \rVert_\infty \lVert A^{-1} \rVert_\infty \ge 1$."
+                    ),
+                    r"$c$, $g$ and $g/c$": (
+                        r"In §3's compliant corner, as tie-rod compliance $c \to 0$ ($\text{m/N}$), the "
+                        r"extension $g$ (m) shrinks towards zero while their ratio $g/c$ (N) is the elastic "
+                        r"tie-rod force approaching the rigid reaction."
+                    ),
+                    r"$E$ and $\text{order}$": (
+                        r"Along the exact undamped motion of §4's sketch, mechanical energy $E(t)$ (J) is "
+                        r"constant, so $\lvert E(T)/E(0) - 1 \rvert$ checks accuracy without a reference "
+                        r"solution. Halving $h$ computes the empirical "
+                        r"$\text{order} = \log_2(\text{error}_h / \text{error}_{h/2})$ separately for "
+                        r"position and for energy."
+                    ),
+                },
+            ),
+            mo.md(r"""
             A residual measures the equation; an error measures the answer. For $Ax = b$ with
-            computed $\hat x$, $\hat x - x = A^{-1} r$, so
+            computed $\hat x$ and residual $r = b - A\hat x$, $x - \hat x = A^{-1} r$, so
 
             $$
             \frac{\|\hat x - x\|}{\|x\|} \le \kappa(A)\, \frac{\|r\|}{\|b\|}.

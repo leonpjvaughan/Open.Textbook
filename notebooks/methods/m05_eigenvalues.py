@@ -131,7 +131,7 @@ def _(np):
 
 
 @app.cell
-def _(A, mo, np):
+def _(A, learn, mo, np):
     _v = np.ones(3)
     _rows = ["| $k$ | $A^k v_0$ | $\\lVert A^{k+1}v_0 \\rVert / \\lVert A^k v_0 \\rVert$ |", "|---|---|---|"]
     for _k in range(5):
@@ -146,7 +146,66 @@ def _(A, mo, np):
         [
             mo.md(r"""
             ## 1. Power iteration
-
+            """),
+            learn.setting(
+                r"Given a symmetric $A \in \mathbb{R}^{n \times n}$ whose eigenvalues satisfy "
+                r"$\lvert\lambda_1\rvert > \lvert\lambda_2\rvert \ge \dots \ge \lvert\lambda_n\rvert$, "
+                r"and a start $v_0 \in \mathbb{R}^n$ with $c_1 \ne 0$, find the dominant eigenpair "
+                r"$(\lambda_1, u_1)$, $Au_1 = \lambda_1 u_1$, as the limit of "
+                r"$v_{k+1} = Av_k / \lVert Av_k \rVert$; and find how many steps $k$ bring the "
+                r"error $e_k$ below a tolerance.",
+                ("A", r"\mathbb{R}^{n \times n}", "the matrix, symmetric; the running example has $n = 3$"),
+                (r"\lambda_i,\ u_i", r"\mathbb{R},\ \mathbb{R}^n", r"eigenpairs, $Au_i = \lambda_i u_i$, "
+                 r"$\lVert u_i \rVert = 1$, $i = 1, \dots, n$, by decreasing $\lvert\lambda_i\rvert$"),
+                ("v_0", r"\mathbb{R}^n \setminus \{0\}", "the start; $(1, 1, 1)$ in the table"),
+                ("c_i", r"\mathbb{R}", r"coordinates of the start in the eigenvectors, $v_0 = \sum_i c_i u_i$"),
+                ("v_k", r"\mathbb{R}^n", r"the normalised iterate after $k \in \mathbb{N}$ steps, $\lVert v_k \rVert = 1$"),
+                ("r", "[0, 1)", r"the gap ratio $\lvert\lambda_2/\lambda_1\rvert$; the slider sets it in a "
+                 r"$4 \times 4$ symmetric test matrix with eigenvalues $1, r, r/2, r/4$"),
+                ("e_k", r"[0, \sqrt 2]", r"the vector error $\lVert v_k \mp u_1 \rVert$, sign chosen to match"),
+                (r"m,\ d", r"\mathbb{R}", "the browser kernel's `mix` and `ratio`, entries of its "
+                 r"symmetric $2 \times 2$ matrix"),
+                connects=(
+                    r"Given a symmetric $A \in \mathbb{R}^{n \times n}$, its eigenpairs "
+                    r"$(\lambda_i, u_i)$ form an orthonormal basis in which any non-zero start "
+                    r"$v_0$ has coordinates $c_i$. Repeatedly applying $A$ and normalising maps "
+                    r"$v_k \mapsto v_{k+1} = Av_k / \lVert Av_k \rVert$ on the unit sphere, "
+                    r"driving the vector error $e_k$ toward zero whenever $c_1 \ne 0$ and the gap "
+                    r"ratio $r = \lvert\lambda_2/\lambda_1\rvert < 1$. All quantities are "
+                    r"dimensionless; the slider sets $r$ for a $4 \times 4$ test family to see how "
+                    r"the step count $k$ responds, while $m$ and $d$ parameterise the browser "
+                    r"kernel's $2 \times 2$ symmetric matrix."
+                ),
+                notes={
+                    r"$\lambda_i,\ u_i$ — ordering and unit length": (
+                        r"Eigenpairs are indexed by decreasing magnitude "
+                        r"$\lvert\lambda_1\rvert > \lvert\lambda_2\rvert \ge \dots \ge "
+                        r"\lvert\lambda_n\rvert$, not by algebraic value (a large negative "
+                        r"eigenvalue can be $\lambda_1$). Fixing $\lVert u_i \rVert = 1$ pins "
+                        r"the length of each eigenvector but still leaves its sign $\pm u_i$ free."
+                    ),
+                    r"$c_i$ — eigenbasis coordinates of $v_0$": (
+                        r"Because $A$ is symmetric, the $u_i$ are orthonormal and "
+                        r"$c_i = u_i^{\mathsf T}v_0$. The requirement $c_1 \ne 0$ says that the "
+                        r"start $v_0$ is not orthogonal to the dominant eigenvector $u_1$."
+                    ),
+                    r"$e_k$ — sign-aligned vector error": (
+                        r"Both $+u_1$ and $-u_1$ are valid unit eigenvectors, and $v_k$ flips sign "
+                        r"every step whenever $\lambda_1 < 0$. Choosing the sign in "
+                        r"$\lVert v_k \mp u_1 \rVert$ to match $v_k$'s side of $u_1$ keeps $e_k$ "
+                        r"in $[0, \sqrt{2}]$ instead of jumping to $2$ on a sign flip."
+                    ),
+                    r"$r$ vs $m,\ d$ — two test families": (
+                        r"The slider's $r \in [0, 1)$ is the spectral ratio "
+                        r"$\lvert\lambda_2/\lambda_1\rvert$ built directly into the $4 \times 4$ "
+                        r"benchmark matrix with eigenvalues $1, r, r/2, r/4$. By contrast, $m$ "
+                        r"(`mix`) and $d$ (`ratio`) are raw entries of the browser kernel's "
+                        r"$2 \times 2$ matrix $\begin{bmatrix} 1 & m \\ m & d \end{bmatrix}$, "
+                        r"not its eigenvalue ratio directly."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Start with $v_0 = (1, 1, 1)$ and keep multiplying by $A$. The entries grow, but
             their *proportions* settle, and the stretch factor $\|Av\| / \|v\|$ settles on the
             largest eigenvalue, $3 + \sqrt 3 \approx 4.7321$:
@@ -256,8 +315,8 @@ def _(learn, mo):
         [
             mo.md(r"""
             **The browser's kernel.** The book's figure runs this Rust step on the symmetric
-            $2 \times 2$ matrix $\begin{bmatrix} 1 & m \\ m & \rho \end{bmatrix}$ (`mix` $= m$,
-            `ratio` $= \rho$). It multiplies, normalises, and reports $\|Av_k\|$ as the
+            $2 \times 2$ matrix $\begin{bmatrix} 1 & m \\ m & d \end{bmatrix}$ (`mix` $= m$,
+            `ratio` $= d$). It multiplies, normalises, and reports $\|Av_k\|$ as the
             eigenvalue: for a unit $v_k$ that is $\sqrt{v_k^{\mathsf T}A^2v_k}$, the Rayleigh
             quotient of $A^2$, so it converges as fast as §2's estimate but returns only
             $|\lambda_1|$. Its angle error compares with one eigenvector angle and ignores the
@@ -270,26 +329,85 @@ def _(learn, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     eps_slider = mo.ui.slider(-8, -1, value=-3, step=0.5, label="log10 ε, the vector error")
     mo.vstack(
         [
             mo.md(r"""
             ## 2. The Rayleigh quotient
-
+            """),
+            learn.setting(
+                r"Given a matrix $A \in \mathbb{R}^{n \times n}$, an eigenpair $(\lambda_1, u_1)$ and "
+                r"an approximate eigenvector $x = u_1 + \varepsilon w$, find the eigenvalue estimate "
+                r"$s \in \mathbb{R}$ that minimises $\lVert Ax - sx \rVert$, and how its error "
+                r"$\lvert \rho(x) - \lambda_1 \rvert$ depends on $\varepsilon$, for symmetric $A$ and "
+                r"for a non-symmetric $B$.",
+                ("A", r"\mathbb{R}^{n \times n}", "symmetric, $A = A^{\\mathsf T}$; the running example, $n = 3$"),
+                ("B", r"\mathbb{R}^{3 \times 3}", r"non-symmetric, $B = S\Lambda S^{-1}$ with the same "
+                 r"eigenvalues as $A$ and a fixed invertible $S$"),
+                (r"\lambda_1,\ u_1", r"\mathbb{R},\ \mathbb{R}^n", r"the eigenpair estimated, "
+                 r"$\lVert u_1 \rVert = 1$"),
+                ("x", r"\mathbb{R}^n \setminus \{0\}", "the approximate eigenvector"),
+                ("w", r"\mathbb{R}^n", r"the direction of the error, $w \perp u_1$, $\lVert w \rVert = 1$"),
+                (r"\varepsilon", r"\mathbb{R}_{>0}", r"the size of the vector error; the slider sets "
+                 r"$\log_{10}\varepsilon$"),
+                (r"\rho", r"\mathbb{R}^n \setminus \{0\} \to \mathbb{R}", r"the Rayleigh quotient, "
+                 r"$\rho(x) = x^{\mathsf T}Ax / x^{\mathsf T}x$"),
+                (r"\nabla \rho", r"\mathbb{R}^n \setminus \{0\} \to \mathbb{R}^n", "its gradient"),
+                connects=(
+                    r"Starting from an eigenpair $(\lambda_1, u_1)$ of $A$ (symmetric) or $B$ "
+                    r"(non-symmetric with the same spectrum), perturbing $u_1$ by $\varepsilon w$ "
+                    r"along a unit orthogonal direction $w \perp u_1$ gives an approximate "
+                    r"eigenvector $x \in \mathbb{R}^n \setminus \{0\}$. Evaluating the Rayleigh "
+                    r"quotient $\rho : \mathbb{R}^n \setminus \{0\} \to \mathbb{R}$ maps $x$ to "
+                    r"the scalar $s$ minimising $\lVert Ax - sx \rVert$, while its gradient "
+                    r"$\nabla\rho(x) \in \mathbb{R}^n$ measures how sensitive $\rho$ is to small "
+                    r"moves of $x$. Every symbol is dimensionless; the slider sweeps "
+                    r"$\log_{10}\varepsilon$ so we can compare $\lvert\rho(x) - \lambda_1\rvert$ "
+                    r"for $A$ and $B$ as $\varepsilon$ shrinks."
+                ),
+                notes={
+                    r"$\rho(x)$ — scale-invariant Rayleigh quotient": (
+                        r"Defined on $\mathbb{R}^n \setminus \{0\}$ by "
+                        r"$\rho(x) = x^{\mathsf T}Ax / x^{\mathsf T}x$ (and likewise with $B$). "
+                        r"Rescaling $x \mapsto \alpha x$ ($\alpha \ne 0$) cancels between "
+                        r"numerator and denominator, so $\rho(x)$ depends only on the direction "
+                        r"of $x$ and simplifies to $x^{\mathsf T}Ax$ when $\lVert x \rVert = 1$."
+                    ),
+                    r"$w$ and $\varepsilon$ — decomposed vector error": (
+                        r"Writing $x = u_1 + \varepsilon w$ with $w \perp u_1$ and "
+                        r"$\lVert w \rVert = 1$ isolates the directional error from any harmless "
+                        r"rescaling along $u_1$. Orthogonality gives "
+                        r"$\lVert x \rVert^2 = 1 + \varepsilon^2$."
+                    ),
+                    r"$B = S\Lambda S^{-1}$ — same eigenvalues, no symmetry": (
+                        r"A similarity transform leaves the spectrum $\Lambda$ unchanged, so $B$ "
+                        r"has the exact same eigenvalues as $A$. Because $S$ is invertible but "
+                        r"not orthogonal ($S^{-1} \ne S^{\mathsf T}$), $B^{\mathsf T} \ne B$ and "
+                        r"its eigenvectors are not mutually orthogonal."
+                    ),
+                    r"$\nabla \rho(x)$ — gradient in $\mathbb{R}^n$": (
+                        r"The map $\nabla\rho : \mathbb{R}^n \setminus \{0\} \to \mathbb{R}^n$ "
+                        r"collects the partial derivatives of the scalar $\rho(x)$ with respect "
+                        r"to the $n$ coordinates of $x$. Its behaviour at $x = u_1$ governs how "
+                        r"$\lvert\rho(x) - \lambda_1\rvert$ responds to $\varepsilon$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Given an approximate eigenvector $x$, the best eigenvalue estimate in the
-            least-squares sense, $\min_\rho \|Ax - \rho x\|$, is the **Rayleigh quotient**
+            least-squares sense, $\min_{s \in \mathbb{R}} \|Ax - sx\|$, is the **Rayleigh quotient**
 
             $$
-            r(x) = \frac{x^{\mathsf T}Ax}{x^{\mathsf T}x}.
+            \rho(x) = \frac{x^{\mathsf T}Ax}{x^{\mathsf T}x}.
             $$
 
-            For symmetric $A$ its gradient is $\nabla r = \frac{2}{x^{\mathsf T}x}(Ax - r(x)\,x)$,
+            For symmetric $A$ its gradient is $\nabla \rho = \frac{2}{x^{\mathsf T}x}(Ax - \rho(x)\,x)$,
             which is zero exactly at the eigenvectors. Near a stationary point a function moves
             quadratically: with $x = u_1 + \varepsilon w$, $w \perp u_1$, $\|w\| = 1$,
 
             $$
-            r(x) - \lambda_1 = \frac{\varepsilon^2 (w^{\mathsf T}Aw - \lambda_1)}{1 + \varepsilon^2}
+            \rho(x) - \lambda_1 = \frac{\varepsilon^2 (w^{\mathsf T}Aw - \lambda_1)}{1 + \varepsilon^2}
             = O(\varepsilon^2).
             $$
 
@@ -318,7 +436,7 @@ def _(A, U_A, eps_slider, lam_A, mo, np):
     _ns = abs(_xb @ B_ns @ _xb / (_xb @ _xb) - lam_A[2])
     mo.md(
         rf"""
-        | $\varepsilon$ | error of $r$, symmetric $A$ | error of $r$, non-symmetric $B$ |
+        | $\varepsilon$ | error of $\rho$, symmetric $A$ | error of $\rho$, non-symmetric $B$ |
         |---|---|---|
         | {_eps:.1e} | {_sym:.2e} | {_ns:.2e} |
         """
@@ -390,13 +508,75 @@ def _(learn, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     shift = mo.ui.slider(0.05, 5.95, value=2.55, step=0.1, label="shift σ")
     mo.vstack(
         [
             mo.md(r"""
             ## 3. Inverse iteration and shifts
-
+            """),
+            learn.setting(
+                r"Given a symmetric $A \in \mathbb{R}^{n \times n}$ and a shift $\sigma \in \mathbb{R}$ "
+                r"that is not an eigenvalue of $A$, find the eigenpair $(\lambda, u)$ of $A$ whose "
+                r"$\lambda$ is nearest $\sigma$, by power iteration on $(A - \sigma I)^{-1}$ without "
+                r"forming the inverse, and find its rate.",
+                ("A", r"\mathbb{R}^{n \times n}", r"symmetric; the running example, eigenvalues "
+                 r"$3 - \sqrt 3,\ 3,\ 3 + \sqrt 3$"),
+                (r"\sigma", r"\mathbb{R} \setminus \{\lambda_1, \dots, \lambda_n\}", "the shift, set by the slider"),
+                (r"\mu", r"\mathbb{R}", r"an eigenvalue of $(A - \sigma I)^{-1}$; $\lambda = \sigma + 1/\mu$"),
+                (r"\lambda_{\text{near}},\ \lambda_{\text{next}}", r"\mathbb{R}", r"the eigenvalues of $A$ "
+                 r"nearest and next nearest $\sigma$"),
+                ("P,\\ L,\\ U", r"\mathbb{R}^{n \times n}", r"permutation, unit lower and upper "
+                 r"triangular factors, $P(A - \sigma I) = LU$, computed once"),
+                (r"v_k,\ w", r"\mathbb{R}^n", r"the iterate and the solve's result, "
+                 r"$(A - \sigma I)w = v_k$, $v_{k+1} = w / \lVert w \rVert$"),
+                (r"\kappa(A - \sigma I)", r"[1, \infty)", r"the 2-norm condition number (M03)"),
+                (r"\rho_k", r"\mathbb{R}", r"Rayleigh quotient iteration's shift at step $k$, "
+                 r"$\rho_k = \rho(v_k)$, the Rayleigh quotient of §2"),
+                connects=(
+                    r"Choosing a shift $\sigma \in \mathbb{R}$ away from the spectrum of symmetric "
+                    r"$A$ defines the invertible shifted matrix $A - \sigma I$, whose eigenvalues "
+                    r"$\lambda_i - \sigma$ invert to $\mu_i = 1/(\lambda_i - \sigma)$ under "
+                    r"$(A - \sigma I)^{-1}$. Factorising $P(A - \sigma I) = LU$ once lets each "
+                    r"step solve $(A - \sigma I)w = v_k$ and normalise "
+                    r"$v_{k+1} = w/\lVert w \rVert$, targeting the eigenvalue $\lambda_{\text{near}}$ "
+                    r"closest to $\sigma$ against its runner-up $\lambda_{\text{next}}$. All "
+                    r"quantities are dimensionless; $\kappa(A - \sigma I)$ tracks the shifted "
+                    r"matrix's conditioning as $\sigma$ nears an eigenvalue, and "
+                    r"$\rho_k = \rho(v_k)$ lets the shift update at every step."
+                ),
+                notes={
+                    r"$\sigma$ and $\mu$ — shifting and inverting the spectrum": (
+                        r"Excluding $\{\lambda_1, \dots, \lambda_n\}$ keeps $A - \sigma I$ "
+                        r"non-singular so $(A - \sigma I)^{-1}$ exists. An eigenpair $(\mu, u)$ "
+                        r"of $(A - \sigma I)^{-1}$ maps back to $A$ via $\lambda = \sigma + 1/\mu$ "
+                        r"with the exact same eigenvector $u$."
+                    ),
+                    r"$\lambda_{\text{near}},\ \lambda_{\text{next}}$ — ordered by distance to $\sigma$": (
+                        r"Unlike §1, where eigenvalues were ordered by $\lvert\lambda_i\rvert$, "
+                        r"here they are ordered by $\lvert\lambda_i - \sigma\rvert$: "
+                        r"$\lambda_{\text{near}}$ minimises that distance and "
+                        r"$\lambda_{\text{next}}$ is second closest. Dragging the $\sigma$ slider "
+                        r"across the spectrum swaps which eigenvalues of $A$ play each role."
+                    ),
+                    r"$P,\ L,\ U$ and $w$ — solve without forming the inverse": (
+                        r"The LU factorisation $P(A - \sigma I) = LU$ (M03) is computed once for "
+                        r"a fixed $\sigma$, then reused to solve $(A - \sigma I)w = v_k$ in "
+                        r"$O(n^2)$ work per step. Note $w$ is the unnormalised solve result before "
+                        r"rescaling to $v_{k+1} = w/\lVert w \rVert$."
+                    ),
+                    r"$\kappa(A - \sigma I)$ and $\rho_k$ — near-singular and moving shifts": (
+                        r"For symmetric $A$, $\kappa(A - \sigma I) = "
+                        r"\max_i\lvert\lambda_i - \sigma\rvert / "
+                        r"\min_i\lvert\lambda_i - \sigma\rvert$, which grows arbitrarily large as "
+                        r"$\sigma$ approaches $\lambda_{\text{near}}$. Rayleigh quotient iteration "
+                        r"replaces the fixed $\sigma$ with $\rho_k = \rho(v_k)$ from §2 at each "
+                        r"step $k$, so $A - \rho_k I$ changes and requires a fresh factorisation "
+                        r"every step."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Power iteration only reaches the largest $|\lambda|$. To reach another, change the
             matrix, not the method. If $Au = \lambda u$ then
 
@@ -480,7 +660,7 @@ def _(learn):
                 "normalising throws away the length. The direction is accurate."
             ),
             "1e-6, six digits left after losing ten": (
-                "That treats $\\kappa$ as a loss in every direction. The lost digits are all in "
+                "That treats $\\kappa(A - \\sigma I)$ as a loss in every direction. The lost digits are all in "
                 "the length along $u$, which the method discards."
             ),
             "1e-10, then rounding level a step later": (
@@ -545,31 +725,101 @@ def _(learn):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     delta = mo.ui.slider(-14, -2, value=-10, step=1, label="log10 δ, the size of the perturbation")
     negative = mo.ui.switch(label="perturb by −δ instead of +δ")
-    mo.md(r"""
-    ## 4. What symmetry guarantees
+    mo.vstack(
+        [
+            mo.md(r"""
+            ## 4. What symmetry guarantees
+            """),
+            learn.setting(
+                r"Given $A \in \mathbb{R}^{n \times n}$ and a perturbation $E \in \mathbb{R}^{n \times n}$ "
+                r"with $\lVert E \rVert_2 = \delta$, bound the distance from each eigenvalue of $A + E$ "
+                r"to the nearest eigenvalue of $A$: for symmetric $A$, for diagonalisable "
+                r"$A = V\Lambda V^{-1}$, and for the defective Jordan block $J$.",
+                ("A", r"\mathbb{R}^{n \times n}", r"the matrix; when symmetric, $A = Q\Lambda Q^{\mathsf T}$, "
+                 "as for the running example"),
+                ("Q", r"\mathbb{R}^{n \times n}", r"orthogonal, $Q^{\mathsf T}Q = I$; its columns are eigenvectors"),
+                (r"\Lambda", r"\mathbb{C}^{n \times n}", "diagonal, the eigenvalues"),
+                ("V", r"\mathbb{C}^{n \times n}", r"invertible eigenvector matrix of a diagonalisable matrix"),
+                (r"\kappa(V)", r"[1, \infty)", r"$\lVert V \rVert_2 \lVert V^{-1} \rVert_2$, M03's condition number"),
+                ("E", r"\mathbb{R}^{n \times n}", r"the perturbation: $\pm\delta$ in $A$'s $(1,3)$ and $(3,1)$ "
+                 r"entries, or in $J$'s $(2,1)$ entry"),
+                (r"\delta", r"\mathbb{R}_{>0}", r"its size; the slider sets $\log_{10}\delta$, the switch its sign"),
+                ("J", r"\mathbb{R}^{2 \times 2}", "the Jordan block below: one eigenvalue, one eigenvector"),
+                ("e_j", r"\mathbb{R}^n", r"the $j$-th standard basis vector"),
+                (r"\kappa(A)", r"[1, \infty)", r"in the M04 aside, $A$'s condition number, "
+                 r"$\lambda_{\max}/\lambda_{\min}$ for symmetric positive definite $A$"),
+                connects=(
+                    r"Adding a perturbation $E \in \mathbb{R}^{n \times n}$ of 2-norm $\delta$ to "
+                    r"$A$ (or to the $2 \times 2$ Jordan block $J$) shifts its eigenvalues in "
+                    r"$\mathbb{C}$ by an amount governed by the matrix's eigendecomposition. For "
+                    r"diagonalisable $A = V\Lambda V^{-1}$, the eigenvector condition number "
+                    r"$\kappa(V)$ enters the bound — collapsing to $\kappa(Q) = 1$ when $A$ is "
+                    r"symmetric ($V = Q$ orthogonal) — whereas $J$ has no invertible $V$ at all. "
+                    r"Every quantity is dimensionless; the slider sets $\log_{10}\delta$ and the "
+                    r"switch flips the sign of $E$, while $\kappa(A)$ ties the spectrum back to "
+                    r"M04's gradient-descent rate."
+                ),
+                notes={
+                    r"$Q$ vs $V$ — orthogonal versus general eigenbasis": (
+                        r"For real symmetric $A$, $Q \in \mathbb{R}^{n \times n}$ satisfies "
+                        r"$Q^{\mathsf T}Q = I$, so $Q^{-1} = Q^{\mathsf T}$ and $\kappa(Q) = 1$. "
+                        r"For a general diagonalisable matrix, $V \in \mathbb{C}^{n \times n}$ "
+                        r"need only be invertible; nearly parallel columns can make $\kappa(V)$ "
+                        r"arbitrarily large."
+                    ),
+                    r"$\Lambda$ in $\mathbb{C}^{n \times n}$": (
+                        r"Even when $A$ and $E$ have purely real entries, non-symmetric matrices "
+                        r"can have complex eigenvalues, so $\Lambda$ and $V$ live over "
+                        r"$\mathbb{C}$ in general. Symmetry restricts both $\Lambda$ and $Q$ to "
+                        r"$\mathbb{R}^{n \times n}$."
+                    ),
+                    r"$\kappa(V)$ vs $\kappa(A)$ — two different condition numbers": (
+                        r"$\kappa(V) = \lVert V \rVert_2 \lVert V^{-1} \rVert_2$ measures how "
+                        r"non-orthogonal the eigenvectors are and controls eigenvalue sensitivity "
+                        r"under perturbations $E$. By contrast, "
+                        r"$\kappa(A) = \lambda_{\max}/\lambda_{\min}$ (for SPD $A$) measures the "
+                        r"spread of the eigenvalues themselves and governs linear-solve and "
+                        r"gradient-descent behaviour (M03, M04)."
+                    ),
+                    r"$J$ and $e_j$ — a defective matrix and its perturbation": (
+                        r"The $2 \times 2$ Jordan block $J = \begin{bmatrix} 1 & 1 \\ 0 & 1 "
+                        r"\end{bmatrix}$ has repeated eigenvalue $1$ with only a one-dimensional "
+                        r"eigenspace, so no invertible $V$ satisfies $J = V\Lambda V^{-1}$. Its "
+                        r"perturbation $E = \pm\delta e_2 e_1^{\mathsf T}$ places $\pm\delta$ in "
+                        r"the $(2, 1)$ entry, where $e_j$ is the $j$-th standard basis vector."
+                    ),
+                    r"$\delta$ and $E$ — magnitude and sign": (
+                        r"$\delta > 0$ is the 2-norm $\lVert E \rVert_2$ set by the "
+                        r"$\log_{10}\delta$ slider. The switch toggles the sign of the perturbed "
+                        r"entry (or symmetric corner pair in $A$) between $+\delta$ and $-\delta$."
+                    ),
+                },
+            ),
+            mo.md(r"""
+            For real $A = A^{\mathsf T}$ the **spectral theorem** gives $A = Q\Lambda Q^{\mathsf T}$
+            with $Q$ orthogonal and $\Lambda$ real: real eigenvalues, and an orthonormal set of
+            eigenvectors even when eigenvalues repeat.
 
-    For real $A = A^{\mathsf T}$ the **spectral theorem** gives $A = Q\Lambda Q^{\mathsf T}$
-    with $Q$ orthogonal and $\Lambda$ real: real eigenvalues, and an orthonormal set of
-    eigenvectors even when eigenvalues repeat.
+            **Eigenvalues are well conditioned.** For any diagonalisable $A = V\Lambda V^{-1}$
+            and a perturbation $E$, each eigenvalue of $A + E$ lies within
+            $\kappa(V)\,\|E\|_2$ of an eigenvalue of $A$ (Bauer–Fike). The condition number is
+            M03's, applied to the eigenvector matrix. Symmetric means $V = Q$, $\kappa(Q) = 1$:
+            an eigenvalue moves no more than the perturbation. A non-symmetric matrix can have
+            $\kappa(V)$ huge, or no eigenbasis at all, like the Jordan block and its perturbation
 
-    **Eigenvalues are well conditioned.** For any diagonalisable $A = V\Lambda V^{-1}$
-    and a perturbation $E$, each eigenvalue of $A + E$ lies within
-    $\kappa(V)\,\|E\|_2$ of an eigenvalue of $A$ (Bauer–Fike). The condition number is
-    M03's, applied to the eigenvector matrix. Symmetric means $V = Q$, $\kappa(Q) = 1$:
-    an eigenvalue moves no more than the perturbation. A non-symmetric matrix can have
-    $\kappa(V)$ huge, or no eigenbasis at all, like the Jordan block and its perturbation
+            $$
+            J = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix},
+            \qquad
+            J + \begin{bmatrix} 0 & 0 \\ \delta & 0 \end{bmatrix}.
+            $$
 
-    $$
-    J = \begin{bmatrix} 1 & 1 \\ 0 & 1 \end{bmatrix},
-    \qquad
-    J + \begin{bmatrix} 0 & 0 \\ \delta & 0 \end{bmatrix}.
-    $$
-
-    Bauer–Fike says nothing here, since $J$ has no $V$. Predict before you compute.
-    """)
+            Bauer–Fike says nothing here, since $J$ has no $V$. Predict before you compute.
+            """),
+        ]
+    )
     return delta, negative
 
 
@@ -667,9 +917,9 @@ def _(A, delta, jordan_chart, jordan_pred, jordan_q, lam_A, learn, mo, negative,
                     sensitivity, and no algorithm can remove it: it belongs to the problem.
 
                     **M04 again.** Gradient descent on $\tfrac12 x^{{\mathsf T}}Ax - b^{{\mathsf T}}x$
-                    with the best fixed step contracts by $(\kappa - 1)/(\kappa + 1)$ per step,
-                    where $\kappa = \lambda_{{\max}}/\lambda_{{\min}}$. For $A$:
-                    $\kappa$ = {_kappa:.4f}, rate {(_kappa - 1) / (_kappa + 1):.4f}, and the
+                    with the best fixed step contracts by $(\kappa(A) - 1)/(\kappa(A) + 1)$ per step,
+                    where $\kappa(A) = \lambda_{{\max}}/\lambda_{{\min}}$. Here
+                    $\kappa(A)$ = {_kappa:.4f}, rate {(_kappa - 1) / (_kappa + 1):.4f}, and the
                     step must stay below $2/\lambda_{{\max}}$ = {2 / lam_A[2]:.4f}. Both ends of
                     the spectrum decide an optimiser's speed; power iteration finds the top one
                     cheaply, and inverse iteration at $\sigma = 0$ finds the bottom one.
@@ -681,13 +931,72 @@ def _(A, delta, jordan_chart, jordan_pred, jordan_q, lam_A, learn, mo, negative,
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     qr_steps = mo.ui.slider(0, 30, value=6, step=1, label="QR steps taken")
     mo.vstack(
         [
             mo.md(r"""
             ## 5. What you actually call: `eigh` and the QR algorithm
-
+            """),
+            learn.setting(
+                r"Given a dense symmetric $A \in \mathbb{R}^{n \times n}$, find every eigenpair at "
+                r"once: an orthogonal $V$ and a real diagonal $\Lambda$ with $AV = V\Lambda$, by "
+                r"orthogonal similarity transforms in $O(n^3)$ flops.",
+                ("A", r"\mathbb{R}^{n \times n}", r"symmetric and dense; the running example is already "
+                 r"tridiagonal, and a random $n = 200$ matrix tests `eigh`"),
+                ("Q", r"\mathbb{R}^{n \times n}", r"orthogonal, a product of Householder reflections"),
+                ("T", r"\mathbb{R}^{n \times n}", r"symmetric tridiagonal, $T = Q^{\mathsf T}AQ$"),
+                (r"T_k,\ A_k", r"\mathbb{R}^{n \times n}", r"the QR algorithm's iterate after "
+                 r"$k \in \mathbb{N}$ steps; $A_k$ when it starts from $A$"),
+                (r"Q_k,\ R_k", r"\mathbb{R}^{n \times n}", r"orthogonal and upper triangular, "
+                 r"$T_k = Q_kR_k$, $T_{k+1} = R_kQ_k$"),
+                (r"\mu", r"\mathbb{R}", "the shift, the iterate's bottom-right entry"),
+                (r"V,\ \Lambda", r"\mathbb{R}^{n \times n}", r"`eigh`'s output: eigenvectors $v_i$ as "
+                 r"columns, eigenvalues $\lambda_i$ on the diagonal"),
+                ("E", r"\mathbb{R}^{n \times n}", r"the backward error: the computed eigenvalues are exact "
+                 r"for $A + E$"),
+                (r"\epsilon", r"\mathbb{R}_{>0}", r"machine precision, about $10^{-16}$ in double"),
+                connects=(
+                    r"Given a dense symmetric $A \in \mathbb{R}^{n \times n}$, `eigh` first "
+                    r"applies an orthogonal similarity $T = Q^{\mathsf T}AQ$ to produce a "
+                    r"symmetric tridiagonal $T$ with the same eigenvalues, then runs shifted QR "
+                    r"steps $T_k - \mu I = Q_k R_k$, $T_{k+1} = R_k Q_k + \mu I$ until the "
+                    r"off-diagonal entries vanish. Accumulating the orthogonal transforms yields "
+                    r"the computed eigenpairs $(V, \Lambda)$ with $AV \approx V\Lambda$, exact "
+                    r"for a perturbed matrix $A + E$ whose backward error $E$ scales with machine "
+                    r"precision $\epsilon$. All quantities are dimensionless; the slider steps $k$ "
+                    r"through unshifted QR iterates $A_k$ on the already-tridiagonal running "
+                    r"example $A$."
+                ),
+                notes={
+                    r"$Q$ vs $Q_k$ — initial reduction versus QR step": (
+                        r"$Q$ is the single product of Householder reflections that reduces dense "
+                        r"$A$ to tridiagonal $T = Q^{\mathsf T}AQ$ in $O(n^3)$ flops before "
+                        r"iteration begins. Each $Q_k$ is the orthogonal factor from one QR "
+                        r"factorisation $T_k = Q_k R_k$ (or shifted step) inside the iteration."
+                    ),
+                    r"$T_k$ vs $A_k$ — iterate notation": (
+                        r"Both denote the matrix after $k$ QR steps: $T_k$ emphasises that a dense "
+                        r"matrix is first reduced to tridiagonal form (which QR preserves), "
+                        r"whereas $A_k$ appears in the display below because the running example "
+                        r"$A$ is already tridiagonal so $T = A$."
+                    ),
+                    r"$\mu$ — the QR shift": (
+                        r"Unlike §3, where $\mu$ stood for an eigenvalue of $(A - \sigma I)^{-1}$, "
+                        r"here $\mu \in \mathbb{R}$ is the scalar shift subtracted before "
+                        r"factorising — taken as the iterate's bottom-right entry in the shifted "
+                        r"loop below."
+                    ),
+                    r"$E$ and $\epsilon$ — backward error and machine precision": (
+                        r"Backward stability guarantees that the computed eigenvalues in $\Lambda$ "
+                        r"are exact for some $A + E$ with $\lVert E \rVert_2$ of order "
+                        r"$\epsilon\lVert A \rVert_2$, where $\epsilon \approx 2.2 \times 10^{-16}$ "
+                        r"is double-precision machine epsilon (M01). Combined with §4's symmetric "
+                        r"bound, that turns directly into an eigenvalue accuracy guarantee."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Power iteration finds one eigenpair at a speed set by a gap you do not control.
             For a dense symmetric matrix, `numpy.linalg.eigh` (LAPACK) finds all of them:
 
@@ -799,14 +1108,85 @@ def _(eigh_orthogonality, eigh_residual, learn, mo, triangle_eigh, triangle_true
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     tyre = mo.ui.slider(100, 400, value=200, step=10, label="tyre stiffness k_t (kN/m)")
     unsprung = mo.ui.slider(20, 80, value=35, step=5, label="unsprung mass m_u (kg)")
     mo.vstack(
         [
             mo.md(r"""
             ## 6. Natural frequencies and mode shapes
-
+            """),
+            learn.setting(
+                r"Given masses $m_s, m_u > 0$ and stiffnesses $k_s, k_t > 0$, find every pair "
+                r"$(\omega^2, \hat x) \in \mathbb{R} \times (\mathbb{R}^2 \setminus \{0\})$ with "
+                r"$K\hat x = \omega^2 M\hat x$, so that $x(t) = \hat x \cos\omega t$ solves "
+                r"$M\ddot x + Kx = 0$: the natural frequencies and mode shapes of the quarter car.",
+                (r"m_s,\ m_u", r"\mathbb{R}_{>0}", "body (sprung) and wheel (unsprung) masses, kg; "
+                 "$m_s = 250$ kg, $m_u$ by slider"),
+                (r"k_s,\ k_t", r"\mathbb{R}_{>0}", "suspension and tyre stiffnesses, N/m; "
+                 "$k_s = 20$ kN/m, $k_t$ by slider"),
+                ("t", r"\mathbb{R}_{\ge 0}", "time, s"),
+                ("x", r"C^2(\mathbb{R}_{\ge 0}, \mathbb{R}^2)", "displacements of body and wheel from rest, m"),
+                (r"M,\ K", r"\mathbb{R}^{2 \times 2}", "mass (kg) and stiffness (N/m) matrices, symmetric, "
+                 "$M$ positive definite"),
+                (r"\omega_1,\ \omega_2", r"\mathbb{R}_{\ge 0}", r"natural angular frequencies, rad/s, "
+                 r"$\omega_1 \le \omega_2$; $f = \omega/2\pi$ in Hz"),
+                (r"\hat x", r"\mathbb{R}^2 \setminus \{0\}", "a mode shape: body and wheel amplitudes, "
+                 "defined up to scale"),
+                ("X", r"\mathbb{R}^{2 \times 2}", r"the mode shapes as columns, scaled so $X^{\mathsf T}MX = I$"),
+                ("L", r"\mathbb{R}^{2 \times 2}", r"lower triangular Cholesky factor, $M = LL^{\mathsf T}$"),
+                ("y", r"\mathbb{R}^2", r"$y = L^{\mathsf T}\hat x$, the symmetric problem's eigenvector"),
+                connects=(
+                    r"The physical parameters — body and wheel masses $m_s, m_u$ (kg) and "
+                    r"suspension and tyre stiffnesses $k_s, k_t$ (N/m) — assemble into the "
+                    r"symmetric $2 \times 2$ mass matrix $M$ (kg) and stiffness matrix $K$ (N/m) "
+                    r"in Newton's law $M\ddot x(t) + Kx(t) = 0$ for the displacements $x(t)$ (m). "
+                    r"Substituting $x(t) = \hat x\cos\omega t$ converts the differential equation "
+                    r"into the generalised eigenproblem $K\hat x = \omega^2 M\hat x$, where "
+                    r"$\omega^2$ has units $(\text{N/m})/\text{kg} = \text{s}^{-2}$ ($\omega$ in "
+                    r"rad/s, $f = \omega/2\pi$ in Hz). Factorising $M = LL^{\mathsf T}$ and "
+                    r"setting $y = L^{\mathsf T}\hat x$ reduces it to a standard symmetric "
+                    r"eigenproblem for $L^{-1}KL^{-\mathsf T}$, whose orthonormal eigenvectors map "
+                    r"back to the $M$-orthogonal mode-shape matrix $X$."
+                ),
+                notes={
+                    r"$x(t)$ vs $\hat x$ — motion versus mode shape": (
+                        r"$x : \mathbb{R}_{\ge 0} \to \mathbb{R}^2$ is the time-varying vertical "
+                        r"displacement vector (body first, wheel second, in m) from static "
+                        r"equilibrium. $\hat x \in \mathbb{R}^2 \setminus \{0\}$ is a "
+                        r"time-independent amplitude pattern (defined up to non-zero scale) in "
+                        r"which both masses oscillate at the same frequency $\omega$."
+                    ),
+                    r"$\omega_1,\ \omega_2$ vs $f$ — angular and ordinary frequency": (
+                        r"The eigenvalue of $K\hat x = \omega^2 M\hat x$ is $\omega^2$ in "
+                        r"$(\text{rad/s})^2$, ordered $0 \le \omega_1 \le \omega_2$. Taking "
+                        r"$\sqrt{\omega^2}$ gives angular frequency $\omega$ in rad/s, and "
+                        r"dividing by $2\pi$ converts to $f$ in Hz (cycles per second)."
+                    ),
+                    r"$X$ — $M$-orthogonal mode shapes": (
+                        r"The columns of $X$ are the two mode shapes $\hat x_1, \hat x_2$, scaled "
+                        r"by `scipy.linalg.eigh(K, M)` so that $X^{\mathsf T}MX = I$ (giving $X$ "
+                        r"units of $\text{kg}^{-1/2}$). They are orthogonal in the mass-weighted "
+                        r"inner product $\hat x_1^{\mathsf T}M\hat x_2 = 0$, not in the ordinary "
+                        r"Euclidean dot product $\hat x_1^{\mathsf T}\hat x_2$."
+                    ),
+                    r"$L$ and $y$ — symmetrising the generalised problem": (
+                        r"Because $M$ is symmetric positive definite, it has a unique "
+                        r"lower-triangular Cholesky factor $L$ with positive diagonal "
+                        r"($M = LL^{\mathsf T}$; for diagonal $M$ here, "
+                        r"$L = \operatorname{diag}(\sqrt{m_s}, \sqrt{m_u})$). Changing variables "
+                        r"to $y = L^{\mathsf T}\hat x$ yields the symmetric eigenproblem "
+                        r"$(L^{-1}KL^{-\mathsf T})y = \omega^2 y$ without forming $M^{-1}K$."
+                    ),
+                    r"$k_s,\ k_t$ — kN/m on the slider, N/m in $K$": (
+                        r"The tyre slider is in kN/m ($10^3\text{ N/m}$) and "
+                        r"$k_s = 20\text{ kN/m} = 2 \times 10^4\text{ N/m}$. Converting to N/m "
+                        r"before assembling $K$ ensures $K/M$ has units $\text{s}^{-2}$ rather "
+                        r"than $10^3\,\text{s}^{-2}$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             A quarter car, linearised, is a two-mass chain: the road, the tyre spring $k_t$,
             the wheel $m_u$, the suspension spring $k_s$, the body $m_s$. With $x$ the
             displacements of body and wheel from rest, Newton's law for each mass gives
@@ -1077,8 +1457,8 @@ def _(learn, mo):
                     "small $\\lambda_{\\min}$ is relative to it."
                 ),
                 "the condition number, largest over smallest eigenvalue": (
-                    "M04: the rate is $(\\kappa - 1)/(\\kappa + 1)$, near 1 when "
-                    "$\\kappa = \\lambda_{\\max}/\\lambda_{\\min}$ is large."
+                    "M04: the rate is $(\\kappa(A) - 1)/(\\kappa(A) + 1)$, near 1 when "
+                    "$\\kappa(A) = \\lambda_{\\max}/\\lambda_{\\min}$ is large."
                 ),
             },
             answer="the condition number, largest over smallest eigenvalue",

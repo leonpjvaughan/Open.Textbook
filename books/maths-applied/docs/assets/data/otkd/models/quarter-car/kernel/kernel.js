@@ -452,6 +452,13 @@ export function setDrive(value) {
   else mem[at('t')] = value;
 }
 
+
+/** Set the applied loads, three numbers per load: x, y, z in newtons. */
+export function setLoads(values) {
+  const mem = memory();
+  values.forEach((value, i) => { mem[at('ld') + i] = value; });
+}
+
 /** Solve from the current pose. Returns the residual norm (negative on failure). */
 export function solve(iterations = 40) {
   return instance.exports.solve(iterations);
@@ -513,12 +520,6 @@ export async function frame(geometry, drive) {
 }
 
 
-/** Set the applied loads, three numbers per load: x, y, z in newtons. */
-export function setLoads(values) {
-  const mem = memory();
-  values.forEach((value, i) => { mem[at('ld') + i] = value; });
-}
-
 /** Set the velocity state, one number per pose unknown. */
 export function setVelocity(values) {
   const mem = memory();
@@ -565,6 +566,7 @@ export function velocities(steps) {
 
 const api = {
   manifest, ready, design, setGeometry, setDrive, solve, pose, evaluate, metrics, world, frame,
-  setVelocity, velocity, accelerations, integrate, trajectory, velocities, setLoads,
+    setLoads,
+  setVelocity, velocity, accelerations, integrate, trajectory, velocities,
 };
 export default api;

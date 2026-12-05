@@ -110,8 +110,8 @@ Wishbone layout (`kernel.json → layout`):
 | `num` | 627 | 1 | lengths, gaps, compliances (`NaN` = default) |
 
 A dynamics kernel appends `v`, `acc`, `traj`, `trajv` (velocity, acceleration, trajectory
-buffers) and `ld` (loads, three per study load). The blocks are additive, so the ABI string is
-unchanged and the kinematic modules are unaffected.
+buffers). A dynamics or equilibrium kernel also appends `ld` (loads, three per study load). The
+blocks are additive, so the ABI string is unchanged and the kinematic modules are unaffected.
 
 ```rust
 #[no_mangle] pub static mut MEM: [f64; TOTAL];
@@ -139,7 +139,7 @@ compliances, with the same rules as the Python loader.
 |---|---|
 | `square` | damped Newton |
 | `redundant` | Levenberg–Marquardt on the normal equations, `(JᵀJ + λ diag) δ = −Jᵀ r` |
-| `equilibrium` | Newton on the KKT residual `[(∇Π − Φ_qᵀ λ)/F_ref ; Φ] = 0` in `(q, λ)`, Jacobian differentiated numerically, as in Python; constant loads only |
+| `equilibrium` | Newton on the KKT residual `[(∇Π − Φ_qᵀ λ)/F_ref ; Φ] = 0` in `(q, λ)`, Jacobian differentiated numerically, as in Python; the load laws must be constant, but their magnitudes are slots |
 | `dynamics` | pose solve plus `accelerations()` and `integrate()`: `M` and `C` per body, the saddle-point acceleration, RK4 with projection after each step |
 
 ---
@@ -153,7 +153,7 @@ $ otkd emit examples/double-wishbone out/wishbone --format wasm
 | file | role |
 |---|---|
 | `kernel.js` | the only file a page imports: wasm inlined as base64, plus the API |
-| `kernel.json` | the ABI: layout, point/axis/number order, row names and units, metric names, `solver`, `default_geometry`, and for dynamics `integration` and `loads` |
+| `kernel.json` | the ABI: layout, point/axis/number order, row names and units, metric names, `solver`, `default_geometry`, for dynamics `integration`, and for dynamics and equilibrium `loads` |
 | `kernel.rs` | generated Rust (provenance) |
 | `kernel.wasm` | the module (provenance; already inlined) |
 | `provenance.json` | model id, otkd and rustc versions, sha256 of each input and of the wasm |
@@ -168,16 +168,18 @@ const { status, residual, q, points, metrics } = await kernel.frame(geometry, dr
 
 For interaction, set the geometry once and solve per slider tick: `ready`, `design`,
 `setGeometry`, `setDrive`, `solve(iterations = 40)`, `pose`, `evaluate`, `metrics`, `world`.
-`solve` returns the residual and leaves the pose in the buffer. Dynamics kernels add
-`setVelocity`, `velocity`, `accelerations`, `integrate(steps)`, `trajectory`, `velocities` and
-`setLoads`; check `manifest.solver === "dynamics"` before calling them.
+`solve` returns the residual and leaves the pose in the buffer. A dynamics or equilibrium kernel
+adds `setLoads(values)`, three numbers per load in the model's order. Dynamics kernels add
+`setVelocity`, `velocity`, `accelerations`, `integrate(steps)`, `trajectory` and `velocities`;
+check `manifest.solver === "dynamics"` before calling them.
 
 - **`default_geometry`** is the model's own points, axes and numbers, including points only a
   dynamics model has: `setGeometry({ ...manifest.default_geometry, numbers })` changes one
   number.
 - **A load's direction is the model's; its magnitude is a slot.** `setGeometry` writes the
   study's loads into `ld`; `setLoads([...])` overrides them. Against Python at 1× and 2× the
-  corner's load, the peak heave agrees to `1e-6` m (test bound; measured `~1e-8`).
+  corner's load, a dynamics kernel's peak heave agrees to `1e-6` m and an equilibrium kernel's
+  pose to `1e-8` (test bounds; the measured agreement is tighter).
 
 ---
 
@@ -210,7 +212,7 @@ models/<name>/source/*.yaml          the four config files
 models/<name>/kernel/                the files of §4
 ```
 
-Six models: five pose solvers and one integrator. The manifest says *why* a payload or kernel
+Eight models: seven pose solvers and one integrator. The manifest says *why* a payload or kernel
 is missing rather than leaving a hole.
 
 | command | does |

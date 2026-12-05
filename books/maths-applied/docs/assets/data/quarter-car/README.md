@@ -9,13 +9,13 @@ of step with the package.
 
 | | |
 |---|---|
-| generator | `otkd 26.299.0` |
+| generator | `otkd 26.332.0` |
 | model | `examples/quarter-car` (topology, geometry and study from `solvers/otkd`) |
 | command | `uv run python extract.py trajectory.js` from `solvers/otkd` |
 | duration | **3.0 s in 601 steps** — `study.yaml` beside this file, longer than the shipped study's 0.5 s, so the settling is visible |
 | energy drift over the run | 6.3 × 10⁻⁸ of the starting energy |
 | largest constraint violation | 1.1 × 10⁻¹⁵ |
-| `trajectory.js` sha256 | `e4841dd630423d36c5cff0fe59d28849d2174e827d50cd581c0dbe57d5dc62c3` |
+| `trajectory.js` sha256 | `714949f2f63e52634e52244d5d4fc8df1687242c526f345ee5e964f6ae98a79f` |
 
 ## The model it came from
 

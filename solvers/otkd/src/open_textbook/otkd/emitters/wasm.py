@@ -81,6 +81,8 @@ def emit_wasm(model: Model, out_dir: str | Path, *, build: bool = True) -> dict:
         sizes["acc"] = problem.n
         sizes["traj"] = study.steps * problem.n
         sizes["trajv"] = study.steps * problem.n
+    if kind in ("dynamics", "equilibrium"):
+        assert study is not None
         sizes["ld"] = 3 * len(study.loads)
     layout = Layout(sizes=sizes, offsets={}, total=0)
     offset = 0
@@ -139,6 +141,13 @@ def emit_wasm(model: Model, out_dir: str | Path, *, build: bool = True) -> dict:
                 ],
             }
             if kind == "dynamics"
+            else {
+                "loads": [
+                    {"site": load.site, "force": [float(v) for v in load.force]}
+                    for load in study.loads
+                ]
+            }
+            if kind == "equilibrium"
             else {}
         ),
         "wasm": wasm_path.name if wasm_path else None,
@@ -250,7 +259,9 @@ def _rust_source(problem: Problem, model: Model, layout: Layout, points, axes, n
     ]
     offsets = ["q", "g", "t", "out", "jac", "met", "world", "pts", "axs", "num"]
     if kind == "dynamics":
-        offsets += ["v", "acc", "traj", "trajv", "ld"]
+        offsets += ["v", "acc", "traj", "trajv"]
+    if kind in ("dynamics", "equilibrium"):
+        offsets += ["ld"]
     for key in offsets:
         lines.append(f"const O_{key.upper()}: usize = {off[key]};")
     lines += [
@@ -643,6 +654,7 @@ def _equilibrium_solver(problem: Problem, model: Model) -> list[str]:
         f"const SPRING_ROWS: [usize; {len(springs)}] = [{spring_rows}];",
         f"const SPRING_C: [usize; {len(springs)}] = [{spring_c}];",
         f"const FORCE_SCALE: f64 = {force_scale:.17e};",
+        f"const LD: usize = {3 * len(loads)};",
         "/// The KKT system's dimension: the pose unknowns, then one multiplier per constrained row.",
         "const K: usize = N + ROWS;",
         "",
@@ -654,7 +666,7 @@ def _equilibrium_solver(problem: Problem, model: Model) -> list[str]:
         "}",
         "",
         "#[inline]",
-        "fn kkt(x: &[f64], g: &[f64; G], t: &[f64; A], out: &mut [f64]) {",
+        "fn kkt(x: &[f64], g: &[f64; G], t: &[f64; A], ld: &[f64; LD], out: &mut [f64]) {",
         "    let mut q = [0.0f64; N];",
         "    for i in 0..N { q[i] = x[i]; }",
         "    let mut rows = [0.0f64; M];",
@@ -666,18 +678,17 @@ def _equilibrium_solver(problem: Problem, model: Model) -> list[str]:
         "        for j in 0..N { grad[j] += scale * jac[SPRING_ROWS[s]*N + j]; }",
         "    }",
     ]
-    for body, point, force in loads:
+    for index, (body, point, _force) in enumerate(loads):
         values = jacobian_rows(body, point)
         lines.append("    let jx = [")
         for k in range(3):
             chunk = ", ".join(values[k * n : (k + 1) * n])
             lines.append(f"        {chunk},")
         lines.append("    ];")
-        for k, name in enumerate("xyz"):
-            if force[k]:
-                lines.append(
-                    f"    for j in 0..N {{ grad[j] -= jx[{k}*N + j] * {float(force[k]):.17e}; }}"
-                )
+        for k in range(3):
+            lines.append(
+                f"    for j in 0..N {{ grad[j] -= jx[{k}*N + j] * ld[{3 * index + k}]; }}"
+            )
     lines += [
         "    for r in 0..ROWS {",
         "        let lam = x[N + r];",
@@ -694,8 +705,10 @@ def _equilibrium_solver(problem: Problem, model: Model) -> list[str]:
         *_solver_prelude(),
         "    let mut x = [0.0f64; K];",
         "    for i in 0..N { x[i] = q[i]; }",
+        "    let mut ld = [0.0f64; LD];",
+        "    unsafe { for i in 0..LD { ld[i] = MEM[O_LD + i]; } }",
         "    let mut r = [0.0f64; K];",
-        "    kkt(&x, &g, &t, &mut r);",
+        "    kkt(&x, &g, &t, &ld, &mut r);",
         "    let mut worst = maxabs(&r);",
         "    for _ in 0..iters {",
         "        // Tight, because the finite-difference Newton approaches the root from one side and",
@@ -711,8 +724,8 @@ def _equilibrium_solver(problem: Problem, model: Model) -> list[str]:
         "            xm[j] -= h;",
         "            let mut rp = [0.0f64; K];",
         "            let mut rm = [0.0f64; K];",
-        "            kkt(&xp, &g, &t, &mut rp);",
-        "            kkt(&xm, &g, &t, &mut rm);",
+        "            kkt(&xp, &g, &t, &ld, &mut rp);",
+        "            kkt(&xm, &g, &t, &ld, &mut rm);",
         "            for i in 0..K { a[i*K + j] = (rp[i] - rm[i]) / (2.0 * h); }",
         "        }",
         "        let mut step = [0.0f64; K];",
@@ -725,7 +738,7 @@ def _equilibrium_solver(problem: Problem, model: Model) -> list[str]:
         "            let mut trial = x;",
         "            for i in 0..K { trial[i] += alpha * step[i]; }",
         "            let mut cand = [0.0f64; K];",
-        "            kkt(&trial, &g, &t, &mut cand);",
+        "            kkt(&trial, &g, &t, &ld, &mut cand);",
         "            let value = maxabs(&cand);",
         "            if value < base { x = trial; r = cand; worst = value; moved = true; break; }",
         "            alpha *= 0.5;",
@@ -1504,13 +1517,16 @@ def _build(target: Path) -> tuple[Path | None, str]:
     return target / "kernel.wasm", ""
 
 
-DYNAMICS_GLUE = """
+LOADS_GLUE = """
 /** Set the applied loads, three numbers per load: x, y, z in newtons. */
 export function setLoads(values) {
   const mem = memory();
   values.forEach((value, i) => { mem[at('ld') + i] = value; });
 }
 
+"""
+
+DYNAMICS_GLUE = """
 /** Set the velocity state, one number per pose unknown. */
 export function setVelocity(values) {
   const mem = memory();
@@ -1563,12 +1579,15 @@ def _js_glue(manifest: dict, module_b64: str) -> str:
     # The dynamics helpers read buffers only a dynamics kernel has, so they are emitted only for
     # one: a kinematic module asked for `at('v')` would read someone else's memory.
     dynamics = manifest.get("solver") == "dynamics"
+    loads = "ld" in layout["sizes"]
     dynamics_glue = DYNAMICS_GLUE if dynamics else ""
+    loads_glue = LOADS_GLUE if loads else ""
     dynamics_api = (
-        "  setVelocity, velocity, accelerations, integrate, trajectory, velocities, setLoads,\n"
+        "  setVelocity, velocity, accelerations, integrate, trajectory, velocities,\n"
         if dynamics
         else ""
     )
+    loads_api = "  setLoads,\n" if loads else ""
     return f"""// Generated by otkd. Do not edit by hand.
 // model: {manifest['model']}
 //
@@ -1645,7 +1664,7 @@ export function setDrive(value) {{
   else mem[at('t')] = value;
 }}
 
-/** Solve from the current pose. Returns the residual norm (negative on failure). */
+{loads_glue}/** Solve from the current pose. Returns the residual norm (negative on failure). */
 export function solve(iterations = 40) {{
   return instance.exports.solve(iterations);
 }}
@@ -1707,6 +1726,6 @@ export async function frame(geometry, drive) {{
 
 {dynamics_glue}const api = {{
   manifest, ready, design, setGeometry, setDrive, solve, pose, evaluate, metrics, world, frame,
-{dynamics_api}}};
+  {loads_api}{dynamics_api}}};
 export default api;
 """

@@ -14,7 +14,7 @@ from learn.limits import Breaks
 from learn.quiz import Question
 from learn.reading import Derivation
 
-ORDER = tuple(f"m{n:02d}" for n in range(1, 9)) + tuple(f"s{n:02d}" for n in range(1, 9))
+ORDER = tuple(f"m{n:02d}" for n in range(1, 9)) + tuple(f"s{n:02d}" for n in range(1, 10))
 GAPS = (1, 2, 4)
 
 

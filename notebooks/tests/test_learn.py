@@ -80,6 +80,26 @@ def test_spine_pieces_render():
     assert "Hint 2" in learn.hint("a", "b").text
     assert "Your connection" in learn.connection("Where?").text
     assert "Answers" in learn.answers({"1": "x"}).text
+    text = learn.setting("Find $x$.", ("x", "\\mathbb{R}", "the root")).text
+    assert "Problem." in text and "Symbol" in text
+    assert "How these symbols connect" not in text
+    nested = learn.setting(
+        "Find $x$.",
+        ("x", "\\mathbb{R}", "the root"),
+        connects="The map $f$ sends $x$ to its residual.",
+        notes={"$x$ — the unknown": "Any real value where $f(x) = 0$."},
+    ).text
+    assert "How these symbols connect" in nested
+    assert "Symbol-by-symbol notes" in nested
+    assert "the unknown" in nested
+    with pytest.raises(ValueError):
+        learn.setting("Find $x$.")
+    with pytest.raises(ValueError):
+        learn.setting("Find $x$.", ("|x|", "\\mathbb{R}", "a cell-breaking bar"))
+    with pytest.raises(ValueError):
+        learn.setting("Find $x$.", ("x", "\\mathbb{R}", "the root"), notes={})
+    with pytest.raises(ValueError):
+        learn.setting("Find $x$.", ("x", "\\mathbb{R}", "the root"), notes={"$x$": "   "})
 
 
 def test_breaks_and_derivations_validate():
@@ -89,3 +109,98 @@ def test_breaks_and_derivations_validate():
         learn.Derivation("§1 A", "Insecure", "http://example.org", "x")
     with pytest.raises(ValueError):
         learn.derivations([])
+
+
+def test_corner_finds_every_example_and_reads_every_committed_payload():
+    from learn import corner
+
+    for name in (
+        "double-wishbone",
+        "double-wishbone-two-leg",
+        "double-wishbone-ubj",
+        "double-wishbone-compliant",
+        "ride-height",
+        "quarter-car",
+        "four-corner-multilink",
+        "four-corner-tyre-spring",
+    ):
+        assert (corner.example(name) / "topology.yaml").is_file()
+    for path in sorted(corner.BUNDLE.glob("*/out.js")):
+        assert corner.read_payload(path), path
+    with pytest.raises(FileNotFoundError):
+        corner.example("no-such-model")
+
+
+def test_wasm_kernel_solves_and_validates_inputs():
+    from learn import corner
+    from learn.wasm import Kernel, camber_toe
+
+    kin = Kernel(corner.BUNDLE / "four-corner-multilink" / "kernel")
+    assert kin.geometry() == 0
+    frame = kin.solve({"road-fr": 0.0, "road-fl": 0.0, "road-rr": 0.0, "road-rl": 0.0, "steer": 0.0}, reset=True)
+    assert 0.0 <= frame.residual < 1e-10
+    camber, toe = camber_toe(frame.world, "wc-fr", "wco-fr")
+    assert abs(camber) < 10.0 and abs(toe) < 180.0
+    assert "camber" in kin.metrics()
+
+    with pytest.raises(ValueError, match="no load slots"):
+        kin.set_loads([[0.0, 0.0, -3000.0]])
+    with pytest.raises(KeyError, match="unknown drive"):
+        kin.solve({"not-a-drive": 0.0})
+    with pytest.raises(ValueError, match="expects"):
+        kin.solve([0.0])
+
+    tyre = Kernel(corner.BUNDLE / "four-corner-tyre-spring" / "kernel")
+    assert tyre.geometry() == 0
+    tyre.set_loads([[0.0, 0.0, -3000.0]] * 4)
+    eq = tyre.solve({"steer": 0.0}, reset=True)
+    assert 0.0 <= eq.residual < 1e-8
+    drop_mm = 1000.0 * (0.36 - eq.point("wc-fr")[2])
+    assert 14.5 < drop_mm < 15.5
+    with pytest.raises(ValueError, match="expects"):
+        tyre.set_loads([[0.0, 0.0, -3000.0]])
+
+
+def test_suspension_helpers_and_rear_rocker_geometry():
+    import numpy as np
+    from learn import corner, suspension
+    from learn.wasm import Kernel
+
+    drives = suspension.drive(0.020, 0.030, 0.010, 0.005)
+    assert drives["road-fr"] == pytest.approx(0.010)
+    assert drives["road-fl"] == pytest.approx(0.040)
+    assert drives["road-rr"] == pytest.approx(0.000)
+    assert drives["road-rl"] == pytest.approx(0.030)
+    assert drives["steer"] == pytest.approx(0.005)
+
+    kin = Kernel(corner.BUNDLE / "four-corner-multilink" / "kernel")
+    kin.geometry()
+    design = kin.solve(suspension.drive(0.0, 0.0, 0.0, 0.0), reset=True)
+    markup = suspension.svg(design.world)
+    assert markup.startswith("<svg ") and markup.endswith("</svg>")
+    assert "<polygon" in markup and "<polyline" in markup
+
+    # Regression: rear rocker spring arm stays local to the rear pivot (not 3 m forward).
+    cam = suspension.camera(np.array(list(design.world.values())), 760, 430, -0.62, 0.42)
+    for rear in ("rr", "rl"):
+        markup_pr, end = suspension._pushrod(design.world, rear, cam)
+        assert end is not None and end[1] < -1.0
+        polylines = markup_pr.split('points="')[1:]
+        assert len(polylines) == 4
+        arm_pts = [tuple(map(float, pair.split(","))) for pair in polylines[2].split('"')[0].split()]
+        span = float(np.hypot(arm_pts[1][0] - arm_pts[0][0], arm_pts[1][1] - arm_pts[0][1]))
+        assert span < 60.0, f"{rear} rocker spring arm stretched {span:.1f} px"
+
+    # Rigid yaw changes neither camber nor toe.
+    rotated = suspension.yawed(design.world, 0.25)
+    for row in suspension.measure(rotated, suspension.yawed(design.world, 0.25)):
+        assert abs(row["toe"]) < 1e-12
+
+    tyre = Kernel(corner.BUNDLE / "four-corner-tyre-spring" / "kernel")
+    tyre.geometry()
+    eq, ideal = suspension.spring_frame(tyre, 200.0, 3000.0)
+    assert ideal == pytest.approx(-0.015)
+    kin_at = suspension.measured_frame(kin, float(eq.point("wc-fr")[2] - 0.36))
+    rows = suspension.tyre_rows(kin_at, eq, design, "-15.0 mm", "3000 N at 200 N/mm")
+    assert len(rows) == 2
+    assert abs(rows[0]["camber fr (°)"] - rows[1]["camber fr (°)"]) < 0.05

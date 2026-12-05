@@ -106,7 +106,7 @@ def _(learn, warm):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     coef_a = mo.ui.slider(-3, 3, value=1, step=0.5, label="A (multiplies u_xx)")
     coef_b = mo.ui.slider(-6, 6, value=0, step=0.25, label="B (multiplies u_xy)")
     coef_c = mo.ui.slider(-3, 3, value=1, step=0.5, label="C (multiplies u_yy)")
@@ -114,7 +114,60 @@ def _(mo):
         [
             mo.md(r"""
             ## 1. Reading the class
-
+            """),
+            learn.setting(
+                r"Given an open $\Omega \subseteq \mathbb{R}^2$ and coefficients $A, B, C : \Omega \to "
+                r"\mathbb{R}$, not all zero, of a linear equation $Au_{xx} + Bu_{xy} + Cu_{yy} + "
+                r"(\text{lower-order terms}) = 0$ for $u \in C^2(\Omega)$, find at each point its "
+                r"class and its characteristic slopes $m \in \mathbb{R}$, the real roots of "
+                r"$Am^2 - Bm + C = 0$.",
+                (r"x,\ y", r"\Omega \subseteq \mathbb{R}^2", r"the independent variables; $y$ is $t$ for "
+                 "heat and wave"),
+                ("u", r"C^2(\Omega)", "the unknown"),
+                (r"A,\ B,\ C", r"\Omega \to \mathbb{R}", r"the coefficients of $u_{xx}$, $u_{xy}$, $u_{yy}$; "
+                 "constants on the sliders"),
+                ("m", r"\mathbb{R}", r"a characteristic slope $\mathrm{d}y/\mathrm{d}x$"),
+                (r"\Delta", r"\Omega \to \mathbb{R}", r"the discriminant $B^2 - 4AC$"),
+                (r"p,\ q", r"\mathbb{R}", r"exponents of the trial $u = e^{px + qy}$ in the sympy classifier"),
+                connects=(
+                    r"On an open region $\Omega \subseteq \mathbb{R}^2$, the second-order "
+                    r"coefficients $A, B, C : \Omega \to \mathbb{R}$ of "
+                    r"$Au_{xx} + Bu_{xy} + Cu_{yy} + (\text{lower-order terms}) = 0$ define, at "
+                    r"each point $(x, y)$, the quadratic $Am^2 - Bm + C = 0$ for characteristic "
+                    r"slopes $m = \mathrm{d}y/\mathrm{d}x$. Its discriminant "
+                    r"$\Delta(x, y) = B^2 - 4AC$ counts the real roots — two, one, or none — and "
+                    r"assigns the equation's class at that point, independent of lower-order "
+                    r"terms. Substituting the exponential trial $u = e^{px + qy}$ reads off "
+                    r"$A, B, C$ automatically as the coefficients of $p^2, pq, q^2$."
+                ),
+                notes={
+                    r"$x,\ y$ — space–space or space–time": (
+                        r"Both independent variables live in $\Omega \subseteq \mathbb{R}^2$ and "
+                        r"enter the same classification algebra, whether $(x, y)$ are two spatial "
+                        r"coordinates (Laplace) or space and time $(x, t)$ (heat and wave)."
+                    ),
+                    r"$A,\ B,\ C$ — pointwise functions, all on one side": (
+                        r"In general $A, B, C$ can vary with $(x, y)$ so the class can change "
+                        r"across $\Omega$, although the sliders fix constant values. Move every "
+                        r"second-order term to the same side of the equals sign before reading "
+                        r"$A, B, C$, or a sign slip in $A$ or $C$ flips the sign of $-4AC$."
+                    ),
+                    r"$m$ and $\Delta$ — characteristic slopes and discriminant": (
+                        r"A characteristic slope $m = \mathrm{d}y/\mathrm{d}x$ solves "
+                        r"$Am^2 - Bm + C = 0$ (vertical characteristics occur when $A = 0$). The "
+                        r"sign of $\Delta = B^2 - 4AC$ counts the real slopes at $(x, y)$: "
+                        r"positive gives two (hyperbolic), zero gives one (parabolic), and "
+                        r"negative gives none (elliptic)."
+                    ),
+                    r"$p,\ q$ — symbolic probe exponents": (
+                        r"Used only inside the SymPy helper `classify`: differentiating "
+                        r"$u = e^{px + qy}$ pulls down $p$ for each $\partial_x$ and $q$ for each "
+                        r"$\partial_y$. Dividing out $e^{px + qy}$ leaves a polynomial whose "
+                        r"degree-2 coefficients are $A, B, C$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Move every term to the left of a linear second-order equation in two variables:
 
             $$
@@ -297,15 +350,80 @@ def _(np):
 
 
 @app.cell
-def _(heat_x, mo):
+def _(heat_x, learn, mo):
     r_heat = mo.ui.slider(0.1, 0.7, value=0.55, step=0.01, label="r = α Δt / Δx²")
     n_heat = mo.ui.slider(0, 120, value=60, step=1, label="steps")
     mo.vstack(
         [
+            mo.md(r"""
+            ## 2. Parabolic: the explicit heat scheme and its limit
+            """),
+            learn.setting(
+                r"Given a diffusivity $\alpha > 0$, a start $u_0 : [0, 1] \to \mathbb{R}$ with "
+                r"$u_0(0) = u_0(1) = 0$ and a horizon $T > 0$, find "
+                r"$u : [0, 1] \times [0, T] \to \mathbb{R}$ with $u_t = \alpha u_{xx}$, "
+                r"$u(x, 0) = u_0(x)$ and $u(0, t) = u(1, t) = 0$, approximated by FTCS on a grid; and "
+                r"find the mesh ratios $r$ for which the grid values stay bounded as $n \to \infty$.",
+                ("u", r"[0, 1] \times [0, T] \to \mathbb{R}", "the temperature, the unknown; dimensionless here"),
+                (r"\alpha", r"\mathbb{R}_{>0}", r"diffusivity, m$^2$/s; $\alpha = 1$ here"),
+                ("u_0", r"[0, 1] \to \mathbb{R}", r"the start: the triangle $1 - \lvert 2x - 1 \rvert$"),
+                (r"\Delta x,\ \Delta t", r"\mathbb{R}_{>0}", r"mesh spacing $1/N$ with $N = 20$ (21 nodes), "
+                 "and time step"),
+                (r"x_i,\ t_n", r"[0, 1],\ [0, T]", r"nodes $x_i = i\Delta x$, $i = 0, \dots, N$; "
+                 r"times $t_n = n\Delta t$, $n \in \mathbb{N}$"),
+                (r"u_i^n", r"\mathbb{R}", r"the scheme's value at $(x_i, t_n)$, held at zero for $i = 0, N$"),
+                ("r", r"\mathbb{R}_{>0}", r"the mesh ratio $\alpha\Delta t/\Delta x^2$, set by the slider"),
+                (r"\theta", r"[0, \pi]", r"phase per cell of a Fourier mode $u_i^n = g^n e^{\mathrm{i}\theta i}$"),
+                ("g", r"[0, \pi] \to \mathbb{R}", r"the growth factor per step of the mode with phase $\theta$"),
+                connects=(
+                    r"Given diffusivity $\alpha > 0$ ($\text{m}^2/\text{s}$) and initial profile "
+                    r"$u_0$ on $[0, 1]$ with zero endpoints, the continuous problem seeks the "
+                    r"temperature $u(x, t)$ solving $u_t = \alpha u_{xx}$ up to $t = T$. "
+                    r"Discretising $[0, 1] \times [0, T]$ onto nodes $x_i = i\Delta x$ and times "
+                    r"$t_n = n\Delta t$ produces grid values $u_i^n$ updated explicitly by FTCS, "
+                    r"where $\alpha$, $\Delta x$ and $\Delta t$ enter only through the "
+                    r"dimensionless mesh ratio $r = \alpha\Delta t/\Delta x^2$. Testing a single "
+                    r"Fourier mode of cell phase $\theta \in [0, \pi]$ gives its per-step growth "
+                    r"factor $g(\theta)$, which decides whether $u_i^n$ remains bounded as $n$ "
+                    r"grows."
+                ),
+                notes={
+                    r"$u_i^n$ — superscript is time level, not a power": (
+                        r"The subscript $i \in \{0, \dots, N\}$ indexes space $x_i = i\Delta x$ "
+                        r"and the superscript $n \in \mathbb{N}$ indexes time $t_n = n\Delta t$ "
+                        r"(not an exponent). The endpoints $u_0^n = u_N^n = 0$ stay fixed, so "
+                        r"only the $N - 1$ interior values are updated."
+                    ),
+                    r"$r = \alpha\Delta t/\Delta x^2$ — dimensionless mesh ratio": (
+                        r"With $\alpha$ in $\text{m}^2/\text{s}$, $\Delta t$ in $\text{s}$ and "
+                        r"$\Delta x$ in $\text{m}$, the units cancel so $r$ is dimensionless. "
+                        r"Because $\Delta x$ is squared in the denominator, holding $r$ fixed "
+                        r"ties $\Delta t$ quadratically to $\Delta x$."
+                    ),
+                    r"$\theta$ — phase per grid cell": (
+                        r"A discrete spatial wave $e^{\mathrm{i}\theta i}$ advances in phase by "
+                        r"$\theta$ radians from node $i$ to node $i + 1$. The interval "
+                        r"$[0, \pi]$ covers every grid-resolvable wavelength by symmetry, from a "
+                        r"flat mode ($\theta = 0$) to the shortest node-to-node alternating mode "
+                        r"($\theta = \pi$, where $e^{\mathrm{i}\pi i} = (-1)^i$)."
+                    ),
+                    r"$g(\theta)$ — per-step amplification factor": (
+                        r"Substituting $u_i^n = g^n e^{\mathrm{i}\theta i}$ into the linear "
+                        r"update multiplies each mode by $g(\theta)$ per step, so after $n$ steps "
+                        r"its amplitude scales by $\lvert g(\theta)\rvert^n$. A negative "
+                        r"$g(\theta)$ flips the mode's sign every step, while "
+                        r"$\lvert g(\theta)\rvert > 1$ drives geometric growth."
+                    ),
+                    r"$u_0$ — the triangle initial profile": (
+                        r"$u_0(x) = 1 - \lvert 2x - 1\rvert$ rises linearly from $0$ at $x = 0$ "
+                        r"to $1$ at $x = 0.5$ and returns to $0$ at $x = 1$. Its corner at the "
+                        r"midpoint gives it a non-zero (though small) component in every "
+                        r"high-$\theta$ Fourier mode."
+                    ),
+                },
+            ),
             mo.md(
                 rf"""
-                ## 2. Parabolic: the explicit heat scheme and its limit
-
                 Take $u_t = \alpha u_{{xx}}$ on $[0, 1]$ with $u = 0$ at both ends. Forward in time,
                 centred in space (FTCS):
 
@@ -424,13 +542,65 @@ def _(learn, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     r_imp = mo.ui.slider(0.1, 10.0, value=2.0, step=0.1, label="r")
     mo.vstack(
         [
             mo.md(r"""
             ## 3. Parabolic: an implicit step
-
+            """),
+            learn.setting(
+                r"Given §2's heat problem and grid and any mesh ratio $r > 0$, find "
+                r"$u^{n+1} \in \mathbb{R}^{N-1}$ with $(I - rL)\,u^{n+1} = u^n$ (backward Euler), and "
+                r"decide for which $r$ the step is stable and how accurate it is.",
+                ("u", r"[0, 1] \times [0, T] \to \mathbb{R}", r"the solution of $u_t = \alpha u_{xx}$, "
+                 r"$u = 0$ at $x = 0, 1$; $\alpha = 1$"),
+                ("N", r"\mathbb{N}", r"cells, $N = 20$, so $\Delta x = 1/N$"),
+                ("u^n", r"\mathbb{R}^{N-1}", r"interior values $(u_1^n, \dots, u_{N-1}^n)$ at $t_n = n\Delta t$"),
+                ("L", r"\mathbb{R}^{(N-1) \times (N-1)}", r"the second difference: tridiagonal, $-2$ on the "
+                 r"diagonal, $1$ beside it"),
+                ("r", r"\mathbb{R}_{>0}", r"$\alpha\Delta t/\Delta x^2$, set by the slider up to 10"),
+                (r"\theta", r"[0, \pi]", "phase per cell of a Fourier mode"),
+                (r"g_{\text{BE}},\ g_{\text{CN}}", r"[0, \pi] \to \mathbb{R}", "growth factors per step of "
+                 "backward Euler and Crank–Nicolson"),
+                connects=(
+                    r"On §2's grid of $N$ cells ($\Delta x = 1/N$) and dimensionless mesh ratio "
+                    r"$r = \alpha\Delta t/\Delta x^2$, stacking the $N - 1$ interior unknowns "
+                    r"into a vector $u^n \in \mathbb{R}^{N-1}$ expresses the spatial second "
+                    r"difference as the tridiagonal matrix $L$. Backward Euler evaluates that "
+                    r"difference at the new time level, replacing the explicit update with the "
+                    r"linear system $(I - rL)\,u^{n+1} = u^n$ at every step. Substituting a "
+                    r"Fourier mode of cell phase $\theta \in [0, \pi]$ defines the per-step "
+                    r"growth factors $g_{\text{BE}}(\theta)$ and $g_{\text{CN}}(\theta)$ that "
+                    r"govern stability and damping across all $r > 0$."
+                ),
+                notes={
+                    r"$u^n$ — interior-node vector in $\mathbb{R}^{N-1}$": (
+                        r"Because $u_0^n = u_N^n = 0$ are fixed by the boundary conditions, they "
+                        r"are omitted from $u^n = (u_1^n, \dots, u_{N-1}^n)^{\mathsf T}$. As in "
+                        r"§2, the superscript $n$ marks time level $t_n = n\Delta t$, not a power."
+                    ),
+                    r"$L$ — discrete second-difference matrix": (
+                        r"$L \in \mathbb{R}^{(N-1) \times (N-1)}$ has $-2$ on the main diagonal "
+                        r"and $1$ on the two adjacent diagonals, so "
+                        r"$(Lu)_i = u_{i-1} - 2u_i + u_{i+1}$ with $u_0 = u_N = 0$ built in. The "
+                        r"system matrix $I - rL$ is symmetric and tridiagonal, so solving "
+                        r"$(I - rL)\,u^{n+1} = u^n$ takes $O(N)$ operations per step."
+                    ),
+                    r"$g_{\text{BE}}$ vs $g_{\text{CN}}$ — two implicit schemes": (
+                        r"Both are per-step Fourier amplification factors over $\theta \in [0, \pi]$, "
+                        r"analogous to $g(\theta)$ in §2. Backward Euler evaluates the space "
+                        r"difference solely at $t_{n+1}$, while Crank–Nicolson averages the "
+                        r"levels $t_n$ and $t_{n+1}$ equally."
+                    ),
+                    r"$r$ — slider range past the explicit limit": (
+                        r"$r = \alpha\Delta t/\Delta x^2$ is the same dimensionless ratio as in "
+                        r"§2, with the slider extended up to $r = 10$ to probe implicit behaviour "
+                        r"far beyond FTCS's stability boundary."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Evaluate the space difference at the **new** time level instead (backward Euler):
 
             $$
@@ -589,13 +759,66 @@ def _(learn, mo):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     levels = mo.ui.slider(3, 5, value=4, step=1, label="number of grids (Δx = 1/10, 1/20, …)")
     mo.vstack(
         [
             mo.md(r"""
             ## 4. Measuring the order of a scheme
-
+            """),
+            learn.setting(
+                r"Given the heat problem $u_t = u_{xx}$ on $[0, 1]$, $u = 0$ at both ends, "
+                r"$u(x, 0) = \sin\pi x$, with exact solution $u$, and FTCS at a fixed mesh ratio $r$ on "
+                r"grids $\Delta x = 1/10, 1/20, \dots$, find the observed order $p$ such that the "
+                r"error at $t = 0.1$ behaves like $E(\Delta x) \approx C\,\Delta x^p$.",
+                ("u", r"[0, 1] \times [0, 0.1] \to \mathbb{R}", r"the exact solution, $e^{-\pi^2 t}\sin\pi x$"),
+                (r"\Delta x", r"\{1/10,\ 1/20,\ \dots\}", "mesh spacing, halved per grid; the slider "
+                 "sets how many grids"),
+                (r"\Delta t", r"\mathbb{R}_{>0}", r"time step $r\,\Delta x^2$, so it shrinks with the mesh"),
+                ("r", r"\{0.4,\ 0.25,\ 1/6\}", "the fixed mesh ratio, one table column each"),
+                (r"u_i^n", r"\mathbb{R}", r"FTCS's value at $(x_i, t_n)$, with $t_n = 0.1$ at the last step"),
+                ("E", r"\mathbb{R}_{>0} \to \mathbb{R}_{\ge 0}", r"the error "
+                 r"$\max_i \lvert u_i^n - u(x_i, 0.1) \rvert$ as a function of $\Delta x$"),
+                (r"p,\ C", r"\mathbb{R}", r"observed order, $p = \log_2(E_{\Delta x}/E_{\Delta x/2})$, "
+                 "and the error constant"),
+                connects=(
+                    r"For $u_t = u_{xx}$ on $[0, 1]$ with exact solution "
+                    r"$u(x, t) = e^{-\pi^2 t}\sin\pi x$, fixing a mesh ratio "
+                    r"$r \in \{0.4, 0.25, 1/6\}$ and halving the spacing "
+                    r"$\Delta x \in \{1/10, 1/20, \dots\}$ shrinks the time step via "
+                    r"$\Delta t = r\,\Delta x^2$. Running FTCS to $t_n = 0.1$ yields grid values "
+                    r"$u_i^n$, whose largest nodal discrepancy against $u(x_i, 0.1)$ defines the "
+                    r"total error $E(\Delta x)$. Fitting $E(\Delta x) \approx C\,\Delta x^p$ "
+                    r"across consecutive grid halvings produces the observed order $p$ for each "
+                    r"column $r$."
+                ),
+                notes={
+                    r"$\Delta t = r\,\Delta x^2$ — coupled refinement": (
+                        r"With $r$ held fixed down each column of the table, halving $\Delta x$ "
+                        r"quarters $\Delta t$ and quadruples the number of steps to $t = 0.1$. "
+                        r"The measured error therefore combines spatial and temporal "
+                        r"discretisation errors into a single function of $\Delta x$."
+                    ),
+                    r"$E(\Delta x)$ — maximum nodal error at $t = 0.1$": (
+                        r"$E(\Delta x) = \max_i\lvert u_i^n - u(x_i, 0.1)\rvert$ is the "
+                        r"$\infty$-norm error over all grid nodes at the final time $t = 0.1$ "
+                        r"(dimensionless here, matching $u$). Comparing against the exact "
+                        r"solution isolates discretisation error directly."
+                    ),
+                    r"$p$ and $C$ — observed order and error constant": (
+                        r"If $E(\Delta x) \approx C\,\Delta x^p$, taking consecutive rows where "
+                        r"$\Delta x$ halves gives $p = \log_2(E_{\Delta x}/E_{\Delta x/2})$, as "
+                        r"in M01. The leading constant $C$ can depend on the chosen $r$ and on "
+                        r"$u$, not on $\Delta x$."
+                    ),
+                    r"$r \in \{0.4,\ 0.25,\ 1/6\}$ — three stable columns": (
+                        r"All three ratios sit below §2's explicit stability bound $r \le \tfrac12$, "
+                        r"so every run is stable and the table measures convergence order rather "
+                        r"than blow-up."
+                    ),
+                },
+            ),
+            mo.md(r"""
             M01's convergence table works on a PDE exactly as on a derivative: run the scheme on
             grids $\Delta x, \Delta x/2, \Delta x/4, \dots$, take the error against an exact
             solution, and read $p = \log_2(E_{\Delta x}/E_{\Delta x/2})$. Here the exact solution
@@ -709,14 +932,81 @@ def _(np):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     nu_wave = mo.ui.slider(0.5, 1.1, value=0.9, step=0.01, label="Courant number ν = c Δt / Δx")
     n_wave = mo.ui.slider(0, 100, value=20, step=1, label="steps")
     mo.vstack(
         [
             mo.md(r"""
             ## 5. Hyperbolic: the wave equation and the CFL condition
-
+            """),
+            learn.setting(
+                r"Given a wave speed $c > 0$, a start $f : \mathbb{R} \to \mathbb{R}$, zero initial "
+                r"velocity and $u = 0$ at $x = 0, 1$, find $u : [0, 1] \times [0, T] \to \mathbb{R}$ "
+                r"with $u_{tt} = c^2u_{xx}$, $u(x, 0) = f(x)$, $u_t(x, 0) = 0$, approximated by "
+                r"leapfrog; and find how the Courant number $\nu$ decides whether the grid values "
+                r"stay bounded and how accurate they are.",
+                ("u", r"[0, 1] \times [0, T] \to \mathbb{R}", "the displacement, the unknown"),
+                ("c", r"\mathbb{R}_{>0}", "wave speed; $c = 1$ here"),
+                ("f", r"\mathbb{R} \to \mathbb{R}", r"the start: a Gaussian pulse of width 0.08 at "
+                 r"$x = 0.5$, extended odd and 2-periodic, so d'Alembert's formula meets the fixed ends"),
+                (r"D(x, t)", r"[x - ct,\ x + ct]", r"the domain of dependence of $(x, t)$"),
+                (r"\Delta x,\ \Delta t", r"\mathbb{R}_{>0}", r"mesh spacing $1/80$ and time step"),
+                (r"x_i,\ t_n", r"[0, 1],\ [0, T]", r"nodes $x_i = i\Delta x$, $i = 0, \dots, 80$; "
+                 r"times $t_n = n\Delta t$, $n \in \mathbb{N}$"),
+                (r"u_i^n", r"\mathbb{R}", r"leapfrog's value at $(x_i, t_n)$; $u^{-1}$ is a fictitious "
+                 "level that encodes the zero velocity"),
+                (r"\nu", r"\mathbb{R}_{>0}", r"the Courant number $c\,\Delta t/\Delta x$, set by the slider"),
+                (r"\theta,\ g", r"[0, \pi],\ \mathbb{C}", r"phase per cell of a Fourier mode and its "
+                 "growth factor per step"),
+                (r"\delta^2", r"\mathbb{R}^{81} \to \mathbb{R}^{81}", r"the second difference, "
+                 r"$(\delta^2 u)_i = u_{i+1} - 2u_i + u_{i-1}$"),
+                connects=(
+                    r"The wave equation $u_{tt} = c^2 u_{xx}$ (wave speed $c > 0$, initial shape "
+                    r"$f$, zero initial velocity, fixed ends $u = 0$) carries information from the "
+                    r"initial interval $D(x, t) = [x - ct, x + ct]$ to the displacement $u(x, t)$. "
+                    r"On the grid $(x_i, t_n)$ with $\Delta x = 1/80$ and time step $\Delta t$, "
+                    r"leapfrog advances $u^n$ and $u^{n-1}$ using the spatial second difference "
+                    r"$\delta^2$ weighted by $\nu^2$, where $\nu = c\,\Delta t/\Delta x$ is the "
+                    r"dimensionless Courant number. Comparing the stencil's reach with $D(x, t)$ "
+                    r"— alongside a Fourier mode's phase $\theta$ and complex growth factor $g$ — "
+                    r"shows how $\nu$ governs boundedness and accuracy."
+                ),
+                notes={
+                    r"$f$ — odd, 2-periodic extension": (
+                        r"Although the physical domain is $[0, 1]$ with $u(0, t) = u(1, t) = 0$, "
+                        r"$f$ is extended to all of $\mathbb{R}$ by reflecting the Gaussian pulse "
+                        r"oddly across $x = 0$ and $x = 1$ (period $2$). That extension makes "
+                        r"d'Alembert's formula vanish identically at both endpoints, encoding "
+                        r"inverted reflections."
+                    ),
+                    r"$D(x, t)$ — physical domain of dependence": (
+                        r"The closed interval $[x - ct, x + ct]$ on the initial line $t = 0$ "
+                        r"contains all initial data that can physically reach $(x, t)$ at speed "
+                        r"$c$. Changing $f$ outside $D(x, t)$ has no effect on $u(x, t)$."
+                    ),
+                    r"$\nu = c\,\Delta t/\Delta x$ — Courant number": (
+                        r"With $c$ in $\text{m/s}$, $\Delta t$ in $\text{s}$ and $\Delta x$ in "
+                        r"$\text{m}$, $\nu$ is dimensionless and counts how many grid cells a wave "
+                        r"travels per time step. Notice $\Delta x$ enters linearly here, unlike "
+                        r"$r = \alpha\Delta t/\Delta x^2$ for heat in §2."
+                    ),
+                    r"$u^{-1}$ — fictitious level for zero initial velocity": (
+                        r"Because leapfrog is a two-step recurrence needing both $u^n$ and "
+                        r"$u^{n-1}$ to compute $u^{n+1}$, starting at $n = 0$ requires an extra "
+                        r"level $u^{-1}$ built from $u^0$ and the initial condition "
+                        r"$u_t(x, 0) = 0$."
+                    ),
+                    r"$\theta,\ g \in \mathbb{C}$ and $\delta^2$": (
+                        r"Because leapfrog spans two previous time levels, substituting a Fourier "
+                        r"mode of phase $\theta$ yields a quadratic in $g$, so $g$ can be complex "
+                        r"(capturing wave phase advance as well as amplitude). The discrete "
+                        r"operator $\delta^2$ acts at interior nodes by "
+                        r"$(\delta^2 u)_i = u_{i+1} - 2u_i + u_{i-1}$."
+                    ),
+                },
+            ),
+            mo.md(r"""
             $u_{tt} = c^2 u_{xx}$ with zero velocity at the start has d'Alembert's solution
             $u = \tfrac12\left[f(x - ct) + f(x + ct)\right]$: the start splits into two halves
             that travel at speed $c$ and keep their shape. The value at $(x, t)$ depends only on
@@ -888,13 +1178,83 @@ def _(np, sparse, spsolve):
 
 
 @app.cell
-def _(mo):
+def _(learn, mo):
     sweeps = mo.ui.slider(0, 700, value=60, step=10, label="Jacobi sweeps (15 × 15 interior nodes)")
     mo.vstack(
         [
             mo.md(r"""
             ## 6. Elliptic: Laplace's equation by Jacobi iteration
-
+            """),
+            learn.setting(
+                r"Given $\Omega = (0, 1)^2$ and boundary data $g : \partial\Omega \to \mathbb{R}$, find "
+                r"$u \in C^2(\Omega) \cap C(\bar\Omega)$ with $u_{xx} + u_{yy} = 0$ in $\Omega$ and "
+                r"$u = g$ on $\partial\Omega$. Discretised: find $\mathbf u \in \mathbb{R}^{n^2}$ with "
+                r"$A\mathbf u = \mathbf b$ by Jacobi iteration, and the number of sweeps $k$ that cuts "
+                r"the error by $10^6$.",
+                (r"\Omega", r"(0, 1)^2 \subset \mathbb{R}^2", r"the unit square, with boundary $\partial\Omega$"),
+                ("u", r"C^2(\Omega) \cap C(\bar\Omega)", "the steady temperature, the unknown"),
+                ("g", r"\partial\Omega \to \mathbb{R}", r"$\sin\pi x$ on the top edge ($y = 1$), zero on the other three"),
+                ("n", r"\mathbb{N}", r"interior nodes per side; $n = 15$ on the slider"),
+                ("h", r"\mathbb{R}_{>0}", r"mesh spacing $1/(n + 1)$"),
+                (r"u_{i,j}", r"\mathbb{R}", r"the value at $(ih, jh)$, $i, j = 1, \dots, n$"),
+                (r"A", r"\mathbb{R}^{n^2 \times n^2}", r"the five-point matrix times $h^2$: $4$ on the "
+                 r"diagonal, $-1$ per neighbour; sparse and symmetric"),
+                (r"\mathbf b", r"\mathbb{R}^{n^2}", "the boundary values moved to the right-hand side"),
+                ("D", r"\mathbb{R}^{n^2 \times n^2}", r"Jacobi's splitting, the diagonal $4I$"),
+                ("M", r"\mathbb{R}^{n^2 \times n^2}", r"the iteration matrix $I - D^{-1}A$"),
+                (r"\mathbf e^k", r"\mathbb{R}^{n^2}", r"the error after $k \in \mathbb{N}$ sweeps, "
+                 r"$\mathbf e^{k+1} = M\mathbf e^k$"),
+                (r"\rho(M)", r"[0, \infty)", r"the spectral radius, the largest eigenvalue modulus (M05)"),
+                connects=(
+                    r"Laplace's equation $u_{xx} + u_{yy} = 0$ on $\Omega = (0, 1)^2$ with "
+                    r"boundary data $g$ on $\partial\Omega$ has no time variable: discretising on "
+                    r"an $n \times n$ interior grid of spacing $h = 1/(n + 1)$ couples all $n^2$ "
+                    r"unknowns $u_{i,j}$ at once in $A\mathbf u = \mathbf b$, with known boundary "
+                    r"values from $g$ moved into $\mathbf b$. Jacobi iteration splits out the "
+                    r"diagonal $D = 4I$ of $A$ and sweeps repeatedly across the grid, so the "
+                    r"error vector $\mathbf e^k$ after $k$ sweeps obeys "
+                    r"$\mathbf e^{k+1} = M\mathbf e^k$ with iteration matrix $M = I - D^{-1}A$. "
+                    r"The spectral radius $\rho(M)$ (M05) sets the asymptotic per-sweep decay "
+                    r"factor and determines how many sweeps $k$ cut the error by $10^6$."
+                ),
+                notes={
+                    r"$n$ vs $h$ — interior nodes and mesh spacing": (
+                        r"With $n$ interior nodes per side plus $2$ boundary nodes, each edge of "
+                        r"the unit square is split into $n + 1$ cells, so $h = 1/(n + 1)$ (not "
+                        r"$1/n$). Stacking the interior grid gives $n^2$ unknowns, so $A$, $D$ "
+                        r"and $M$ are $n^2 \times n^2$ matrices."
+                    ),
+                    r"$u \in C^2(\Omega) \cap C(\bar\Omega)$ and $g$": (
+                        r"The solution $u$ is twice continuously differentiable in the open "
+                        r"interior $\Omega$ (so $u_{xx} + u_{yy}$ exists) and continuous up to "
+                        r"the closed square $\bar\Omega = [0, 1]^2$ to match $g$ on "
+                        r"$\partial\Omega$. Here $g$ is boundary data, unrelated to the growth "
+                        r"factors $g(\theta)$ in §2–§5."
+                    ),
+                    r"$A$ and $\mathbf b$ — five-point stencil times $h^2$": (
+                        r"Multiplying the discrete equation "
+                        r"$(4u_{i,j} - u_{i\pm 1,j} - u_{i,j\pm 1})/h^2 = 0$ by $h^2$ leaves $4$ "
+                        r"on the diagonal of $A$ and $-1$ at each interior neighbour. Whenever a "
+                        r"neighbour lies on $\partial\Omega$, its known value from $g$ moves into "
+                        r"the right-hand side $\mathbf b$."
+                    ),
+                    r"$D$ and $M = I - D^{-1}A$ — Jacobi's splitting": (
+                        r"$D = 4I$ is the diagonal of $A$, so $M = I - D^{-1}A$ has zeros on its "
+                        r"diagonal and $\tfrac14$ at each interior neighbour. One application of "
+                        r"$M$ replaces every interior value with the average of its four "
+                        r"neighbours."
+                    ),
+                    r"$\mathbf e^k$ and $\rho(M)$ — error vector and spectral radius": (
+                        r"$\mathbf e^k = \mathbf u^k - \mathbf u$ is the algebraic error against "
+                        r"the discrete solution $\mathbf u = A^{-1}\mathbf b$ after $k$ sweeps "
+                        r"(not the discretisation error against continuous $u$), with superscript "
+                        r"$k$ indexing sweeps. Its asymptotic contraction factor per sweep is "
+                        r"$\rho(M) = \max_i\lvert\lambda_i(M)\rvert$ (M05), which must lie below "
+                        r"$1$ for Jacobi to converge."
+                    ),
+                },
+            ),
+            mo.md(r"""
             Steady heat in the unit square: $u_{xx} + u_{yy} = 0$, $u = \sin\pi x$ on the top
             edge and $0$ on the others. The exact solution is
             $u = \sin(\pi x)\sinh(\pi y)/\sinh\pi$. The five-point stencil

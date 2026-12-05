@@ -440,5 +440,5 @@ export async function frame(geometry, drive) {
 
 const api = {
   manifest, ready, design, setGeometry, setDrive, solve, pose, evaluate, metrics, world, frame,
-};
+  };
 export default api;

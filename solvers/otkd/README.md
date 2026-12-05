@@ -47,6 +47,8 @@ for design in designs:
 | `double-wishbone-ubj` | the compliance at the upper ball joint, its stiffness swept in one run |
 | `ride-height` | the chassis inertial and the road driven, so the input is ride height |
 | `quarter-car` | dynamics: a heaving chassis, a coil-over, the tyre on a road plane |
+| `four-corner-multilink` | four corners, four moving roads and one rack: 13 bodies, 91 unknowns, a compiled kernel |
+| `four-corner-tyre-spring` | the same corners with the tyre as a spring: a load at the contact patch compresses each gap, so the wheel height is an output |
 
 ## Conventions
 
