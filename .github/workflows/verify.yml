@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       include: ${{ steps.matrix.outputs.include }}
+      preview: ${{ steps.preview.outputs.run }}
     steps:
       - uses: actions/checkout@v7
 
@@ -46,6 +47,19 @@ jobs:
       - id: matrix
         name: Emit the build matrix
         run: echo "include=$(uv run python -m textbook.plan --github-matrix)" >> "$GITHUB_OUTPUT"
+
+      - id: preview
+        name: Should the theme preview run?
+        env:
+          REF: ${{ github.ref }}
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$REF" = "refs/heads/main" ] || { [ "$EVENT" = "pull_request" ] && [ "$BASE" = "main" ]; }; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
 
   generated:
     name: generated files are in sync
@@ -401,7 +415,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -443,6 +457,53 @@ jobs:
           OTKD_JOBS: 2
         run: scripts/build-otkd.sh --check
 
+  # The study notebooks: their own uv project, run headless against otkd as it is on this
+  # branch. Path-gated on both, since an otkd change can break a notebook.
+  notebooks:
+    name: notebooks
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - id: changed
+        name: Did this push touch notebooks/, solvers/otkd or the otkd bundle?
+        run: |
+          base="$(git rev-parse HEAD^ 2>/dev/null || true)"
+          if [ -z "$base" ] || git diff --name-only "$base" HEAD -- notebooks solvers/otkd books/maths-applied/docs/assets/data/otkd | grep -q .; then
+            echo "run=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=no" >> "$GITHUB_OUTPUT"
+            echo "NOTE: notebooks/, solvers/otkd and the otkd bundle unchanged; the notebook suite is skipped."
+          fi
+
+      - name: Set up uv
+        if: steps.changed.outputs.run == 'yes'
+        uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+        with:
+          enable-cache: true
+
+      - name: Set up Node
+        if: steps.changed.outputs.run == 'yes'
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        if: steps.changed.outputs.run == 'yes'
+        run: |
+          uv sync --project notebooks --frozen
+          npm ci
+
+      - name: Rules, bank, spine, and every notebook headless with KaTeX render checks
+        if: steps.changed.outputs.run == 'yes'
+        working-directory: notebooks
+        run: uv run --frozen pytest -q -n 4
+
   workflows:
     name: lint workflows
     # Hosted runner. The self-hosted pool is idle; `deploy/runner/README.md` has the
@@ -475,20 +536,32 @@ jobs:
   # The theme preview: every bundle in both schemes on three built routes, with a
   # full-page contrast audit. It is the only check that measures what the shell
   # actually paints — a token that is declared but never applied, Material's
-  # specificity defects, and an accent that only fails without a subject tint —
-  # so it runs here rather than only when a human remembers. Chrome is the one
-  # thing pytest cannot provide; the runner ships it, so only the Playwright
-  # client is installed and no browser is downloaded.
+  # specificity defects, and an accent that only fails without a subject tint.
+  # Chrome is the one thing pytest cannot provide; the runner ships it, so only the
+  # Playwright client is installed and no browser is downloaded.
+  #
+  # **A release gate.** It runs on main, a dispatch on main, and the release PR into
+  # main; a PR into dev skips it. `scripts/check.sh` still runs every check locally.
   preview:
-    name: theme preview
+    name: theme preview (${{ matrix.shard.name }})
     needs: [plan, build]
-    # Runs on every push and pull request: skipping the figure paint and phone
-    # audits on a branch let regressions pass until `main`. It downloads the
-    # `build` artefact rather than rebuilding the site.
+    if: needs.plan.outputs.preview == 'true'
     # Hosted runner. The self-hosted pool is idle; `deploy/runner/README.md` has the
     # switch back if the hosted minutes run out.
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+          - name: layouts
+            group: layouts
+          - name: audit and preview
+            group: audit
+          - name: page checks and canvas (1 of 2)
+            group: checks
+          - name: canvas (2 of 2)
+            group: canvas
     steps:
       - uses: actions/checkout@v7
 
@@ -527,15 +600,15 @@ jobs:
 
       # Audits the site the build job wrote. The script asserts the route layout first,
       # so a renderer swap fails on a missing route rather than auditing a 404.
-      - name: Preview every bundle on the built site
-        run: scripts/preview-themes.sh --built
+      - name: Preview the ${{ matrix.shard.name }} checks
+        run: scripts/preview-themes.sh --built --group "${{ matrix.shard.group }}"
 
   # One stable check name for branch protection to require. The build matrix
   # generates per-book job names, so requiring those would mean editing the
   # protection rule every time a book is added; requiring this does not.
   gate:
     name: all checks
-    needs: [plan, generated, build, content, solvers, otkd, otkd-tests, otkd-kernels, otkd-bundle, workflows, preview]
+    needs: [plan, generated, build, content, solvers, otkd, otkd-tests, otkd-kernels, otkd-bundle, notebooks, workflows, preview]
     if: always()
     # Hosted runner. The self-hosted pool is idle; `deploy/runner/README.md` has the
     # switch back if the hosted minutes run out.
@@ -553,13 +626,15 @@ jobs:
           OTKD_TESTS: ${{ needs.otkd-tests.result }}
           OTKD_KERNELS: ${{ needs.otkd-kernels.result }}
           OTKD_BUNDLE: ${{ needs.otkd-bundle.result }}
+          NOTEBOOKS: ${{ needs.notebooks.result }}
           WORKFLOWS: ${{ needs.workflows.result }}
           PREVIEW: ${{ needs.preview.result }}
+          PREVIEW_REQUIRED: ${{ needs.plan.outputs.preview }}
         run: |
           failed=0
-          # Named rather than a joined list, because the preview is allowed to be
-          # absent and the others are not — and an index into `needs.*.result` is the
-          # kind of thing that silently reorders.
+          # Named rather than a joined list, because the preview is required only on
+          # main and the release PR — and an index into `needs.*.result` is the kind
+          # of thing that silently reorders.
           required() {
             if [ "$2" != "success" ]; then
               echo "required job $1 finished as '$2'"
@@ -592,8 +667,16 @@ jobs:
               esac
             done
           fi
+          required notebooks "$NOTEBOOKS"
           required workflows "$WORKFLOWS"
-          required preview "$PREVIEW"
+          if [ "$PREVIEW_REQUIRED" = "true" ]; then
+            required preview "$PREVIEW"
+          else
+            case "$PREVIEW" in
+              skipped) echo "NOTE: the theme preview runs only on main and the release PR." ;;
+              *) echo "required job preview finished as '$PREVIEW' while it is not due"; failed=1 ;;
+            esac
+          fi
 
           [ "$failed" = "0" ] || exit 1
           echo "all required jobs succeeded"

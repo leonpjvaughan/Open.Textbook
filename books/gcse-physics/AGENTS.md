@@ -1,6 +1,6 @@
 # AGENTS.md — GCSE Physics
 
-Root and `books/AGENTS.md` first. `gcse-physics`: GCSE Physics, the **separate-science**
+Read the root and `books/AGENTS.md` first. `gcse-physics`: GCSE Physics, the **separate-science**
 award — combined science has its own equation sheets, so its own booklet and curriculum.
 Boards: AQA 8463, Pearson Edexcel 1PH0, OCR J249 (Physics A), J259 (Physics B). Tiers
 Foundation and Higher; profiles `higher` (default), `foundation`.
@@ -57,9 +57,8 @@ from them.
   `v = x/t` and `E = I × V × t`; OCR density, efficiency in words only. Keep each board's
   wording and symbols; the selector chooses.
 
-`booklet/gcse-physics.yaml` is the source of truth;
-`docs/assets/booklet/booklet.json` is generated. Record provision changes in `sources.yaml`
-with document and date.
+Record provision changes to `booklet/gcse-physics.yaml` in `sources.yaml` with document and
+date.
 
 ## Curriculum
 
@@ -67,11 +66,6 @@ with document and date.
 the build. DfE content is an **unnumbered** bullet list, so references (`EN1`, `FO5`, …) index
 this book's DfE topic headings in the document's order; mapping atop `curriculum.yaml`,
 provenance in `sources.yaml`. Never invent a DfE item number.
-
-## Problem banks
-
-One bank per practice set in `problems/`; the physics rules in `books/AGENTS.md` apply, and
-the nine check kinds are the standard set.
 
 ## Style
 

@@ -18,7 +18,7 @@ Work inside one chapter only:
 
 - `books/<id>/curriculum.yaml` — read the chapter entry. It holds the sections
   with their `tier` and `refs:`, plus the chapter's `anchor`, `application`,
-  `relevance_prompt` and `tools`. This is the source of truth for what to teach.
+  `relevance_prompt` and `tools`: the source of truth for what to teach.
 - `books/<id>/docs/Chapter <n>/` — the opener, the sections, the Review.
 - The glossary strand page the chapter's new terms belong to.
 - The problem banks and figures the chapter needs.
@@ -46,9 +46,8 @@ worked example) → Practise with help (hint → step → full working) → Prac
 *earlier* material. Later sections and the Review interleave earlier topics and
 ask which method applies and why.
 
-**Budget check.** Hooks, applications and tools together are at most about a
-quarter of the chapter. Practice dominates. A lively activity never substitutes
-for teaching or understanding.
+**Budget check.** Hooks, applications and tools are at most about a quarter of
+the chapter; practice dominates.
 
 ## Step 2 — Write the pages in order
 
@@ -101,13 +100,9 @@ prompt.
 
 - **Coverage.** Every `refs:` item in the chapter's list appears in at least one
   Learn page and one practice page. Grep the refs and show the result.
-- **Tier.** Check each `F`/`H` against the book's tier columns (GCSE Maths: the
-  AQA 8300 columns). Do not invent a tag. A plain link from an `F` page to an
-  `H` page breaks the strict Foundation build; wrap Higher-only in-page
-  extensions in `<!-- tier:h -->…<!-- /tier:h -->`.
-- **Glossary.** Define a term once on its strand page, then link to it.
-- **Maths.** `$…$` and `$$…$$`. `aligned` is supported. A raw `£` inside maths is
-  a trap — use `\pounds` or put currency outside the maths.
+- **Tier, glossary, maths.** The rules in `books/AGENTS.md` and the book's own
+  `AGENTS.md`: check each tier tag against the book's named document, never invent
+  one; define a term once on its strand page.
 - **Figures and tools.** Only when they earn their keep; see
   `build-guided-figure`.
 

@@ -19,6 +19,8 @@ its keep.
 - **Tier 2 — build-time Python → committed JSON → JS animates.** Only for heavy
   but finite, deterministic sweeps. Determinism is a requirement: regenerate and
   confirm a byte-identical diff.
+- **A committed wasm kernel** (`assets/AGENTS.md`, Kernels) when the numerics are
+  live and heavy; never `claim()` its output.
 - **Tier 3/4 — Pyodide.** Almost never justified at GCSE. Never make a Tier-3
   page the entry point of a chapter.
 
@@ -40,31 +42,17 @@ runs it:
 
 - The directive is line-anchored: `:::figure <slug>`. Only the directive
   triggers the per-page loader; raw `<maths-figure>` HTML does not.
-- The kit itself is TypeScript: `assets/figures/src/kit/*.ts`, compiled to
-  `assets/figures/kit/*.js` by `node tools/build.mjs kit`. A figure module stays plain
-  JavaScript — it is content, and it imports the compiled `./kit.js` like any other.
+- A figure module is plain JavaScript (content) importing the compiled `./kit.js`;
+  the kit's TypeScript source is `assets/figures/src/kit/*.ts`.
 - The module is `books/<id>/docs/assets/figures/<slug>.js` — the filename **is**
   the slug. It exports `mount(el)`. An unknown slug fails the build.
-- **A figure more than one book wants identically goes in the shared library**,
-  `assets/figures/<slug>.js`, and every book mounts it by that name. A book may not
-  shadow a shared slug; the build raises. It is for a *generic tool* — the same set
-  diagram, the same number line, the same slope field — not for merging two books'
-  takes on one topic, which usually serve different readers.
-- **Import the kit's layers, not its whole surface.** `panel` and `react` from
-  `./kit.js`; `SIZE`, `label`, `fmt`, `sigfig` for text; `axes`, `line`, `curve`,
-  `graph`, `area`, `bars`, `dots` for the drawing; `slider`, `chooser`, `segmented`,
-  `toggle`, `button`, `field` for controls; `stepper`, `table`, `animate`, `seed`,
-  `check` for behaviour; `draggable` for a handle. The layer map is in
-  `assets/AGENTS.md`.
-- **Draw through the marks, not a `<text>` or a raw coordinate.** `axes()` returns its
-  mappers, so a module draws with the same geometry the axes used. `label()` carries the
-  colour class by default, which a hand-written `<text>` does not — that is the defect
-  found eighteen times. `sigfig()` is for a rounded answer and `seed()` for randomness.
-- **No colour in the module.** Use the `fig-*` classes (`fig-accent`, `fig-warn`,
-  `fig-good`, `fig-ink`, `fig-grid`) and the `--tb-*` tokens, so the figure
-  adapts to every bundle and both schemes. A hard-coded colour is a bug.
-- **No `$…$` in anything the module injects at runtime.** The maths hook runs at
-  build time, so runtime LaTeX is not rendered. Use plain text or HTML.
+- **A generic tool more than one book wants identically goes in
+  `assets/figures/<slug>.js`** (`assets/AGENTS.md`); not two books' takes on one
+  topic, which usually serve different readers.
+- **Follow the kit contract in `assets/AGENTS.md`**: import only the layers you
+  use; draw through the marks and `axes()` mappers, never a hand-written `<text>`
+  or a raw coordinate; `fig-*`/`text-*` classes and `--tb-*` tokens, never a
+  colour; no `$…$` in anything injected at runtime.
 - **Accessible.** Give the drawing `role="img"` and an `aria-label` — `panel` does
   both — and put a live readout in `aria-live="polite"`, which `panel` also does.
   Every control is a native element built by the kit, so it is keyboard-operable and

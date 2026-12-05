@@ -40,3 +40,4 @@ engine/src/textbook/_version.py
 
 # Python test cache
 .pytest_cache/
+__marimo__/

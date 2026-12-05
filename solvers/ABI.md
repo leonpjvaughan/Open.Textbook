@@ -39,9 +39,8 @@ used; it can never exceed the capacity the manifest declares. An arena never gro
 | `run` | `(i32) -> i32` | advance at most `n` steps, stopping at the first non-zero status |
 | `memory` | `Memory` | the linear memory the views are made from |
 
-That is eight rows: seven functions and one memory. No other export is part of the
-contract. A kernel that needs one has outgrown the ABI, and that is a design
-conversation.
+Seven functions and one memory; no other export is part of the contract. A kernel
+that needs one has outgrown the ABI.
 
 ## Status
 
@@ -53,15 +52,15 @@ conversation.
 | 3 | `BadParameter` | a parameter is outside its range or not finite |
 | 4 | `NotInitialised` | `step` or `run` was called before `init` |
 
-**A status is not a verdict on the method.** A diffusion scheme with `r > 1/2` is
-unstable from its first step, but its answer is finite and the figure should draw it;
-the page decides that from `r`, not from the kernel. `Unstable` is reserved for the
-point where the numbers stop being usable. This distinction is why the label is the
-kernel's ability to continue, not the mathematics' stability.
+**A status is about the kernel's ability to continue, not the method's stability.** A
+diffusion scheme with `r > 1/2` is unstable from its first step, but its answer is
+finite and the figure should draw it; the page decides that from `r`. `Unstable` is
+reserved for numbers that are no longer usable.
 
 ## The manifest
 
-The build writes `manifest.json` from the Rust declaration. It is never edited.
+The build writes `manifest.json` from the Rust declaration; it is never edited. Excerpt
+of `assets/data/solvers/heat-explicit/manifest.json`:
 
 ```json
 {
@@ -73,7 +72,7 @@ The build writes `manifest.json` from the Rust declaration. It is never edited.
   "capacity": { "cells": 256 },
   "layout": {
     "slots": 774,
-    "hash": 3264,
+    "hash": 2883428390,
     "blocks": {
       "params": { "offset": 0, "size": 2 },
       "state": { "offset": 2, "size": 512 },
@@ -103,23 +102,23 @@ Every number the page reads is named. A diagnostic is an output of length one in
 ## The selftest
 
 The build runs each kernel's cases natively, captures the pre-`init` state and the
-post-run outputs, and writes them to `selftest.json`. `scripts/check-solvers.mjs` loads
-the generated module through the same loader a figure uses, replays every case, and
-compares status, outputs and diagnostics. That catches the failures a Rust test cannot:
-a stale artifact, a wrong offset, a wrong endianness, a broken base64 string.
+post-run outputs, and writes `selftest.json`. `scripts/check-solvers.mjs` loads the
+module through the loader a figure uses, replays every case, and compares status,
+outputs and diagnostics. It catches what a Rust test cannot: a stale artefact, a wrong
+offset or endianness, a broken base64 string.
 
 ## Determinism
 
-No clock, no unseeded randomness, no threads. The same parameters produce the same
-bits. A kernel that samples takes its seed from a parameter; two readers comparing what
-they saw see the same sequence.
+No clock, no unseeded randomness, no threads: the same parameters produce the same
+bits. A sampling kernel takes its seed from a parameter.
 
 ## Adding a kernel
 
-1. `solvers/ot-solve/src/kernels/<name>.rs`: a `META`, an `init`, a `step`, and the
-   selftest cases.
-2. A feature of the same name in `solvers/ot-solve/Cargo.toml`.
-3. A line in `solvers/ot-solve/src/kernels/mod.rs` and a feature arm in `lib.rs`.
+1. `solvers/ot-solve/src/kernels/<module>.rs`: a `KERNEL` with its `META` (whose `id`
+   names the kernel), an `init`, a `step`, and the selftest cases.
+2. A feature named after the `id` in `solvers/ot-solve/Cargo.toml`.
+3. The module and its `KERNEL` in `ALL` in `kernels/mod.rs`; in `lib.rs`, an `active()`
+   arm for the feature and its `compile_error!` pairs with every other feature.
 4. `scripts/build-solvers.sh` and a figure. No browser code changes: the loader and the
    manifest already describe it.
 5. `node scripts/check-solvers.mjs` and `scripts/build-solvers.sh --check`.

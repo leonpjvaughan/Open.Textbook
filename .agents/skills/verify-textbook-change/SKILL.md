@@ -15,11 +15,9 @@ check mathematical correctness, so re-derive answers by hand as well.
 scripts/check.sh
 ```
 
-That is everything CI enforces, in one call. It runs, in order: generated-file
-drift (`scaffold`, `booklet`, `portal`, `git diff --exit-code`), the problem-bank
-verifier, the voice lint, `pytest` (including the figure-hook and tier-profile
-evaluation), every profile build strict, and the `math-error` grep. Run it once at
-the end.
+Everything CI enforces except the theme preview, in one call (each step is named
+as it runs). Run it once at the end; `scripts/preview-themes.sh` too if a figure,
+theme or stylesheet changed.
 
 ## The targeted loop while authoring
 

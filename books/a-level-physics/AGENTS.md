@@ -1,6 +1,6 @@
 # AGENTS.md — A-level Physics
 
-Root and `books/AGENTS.md` first. A-level Physics: AQA 7407/7408, Pearson Edexcel 9PH0, OCR
+Read the root and `books/AGENTS.md` first. A-level Physics: AQA 7407/7408, Pearson Edexcel 9PH0, OCR
 H556 (Physics A). No tier axis; one profile, `a-level`. Identity is in `book.yaml`.
 
 ## No tier axis
@@ -53,16 +53,14 @@ the question; OCR prints its data sheet with the papers.
   kinetic-theory model).
 - Record each document version in `sources.yaml` and re-verify on reissue.
 
-`booklet/a-level-physics.yaml` is the source of truth; `docs/assets/booklet/booklet.json` is
-generated. It transcribes the **core** and the constants; board-only items and AQA's five
+`booklet/a-level-physics.yaml` transcribes the **core** and the constants; board-only items and AQA's five
 optional topics are a **deliberate limit**, stated in `meta.note`, `curriculum.yaml` and the
 provenance strings. Read `BOOKLETS.md` before changing provision.
 
 ## Curriculum and coverage
 
-- `curriculum.yaml` is the source of truth. `coverage:` declares the reference ranges the
-  scaffold checks: a reference with no section fails the build. `CURRICULUM-MAP.md` is
-  generated — never edit it.
+- `coverage:` declares the reference ranges the scaffold checks; a reference with no section
+  fails the build.
 - References (`AP1`–`AP9`) index the nine numbered areas of DfE Appendix 3 (paragraphs
   37–45). The DfE does not number an area's statements, so a reference means the whole area:
   never invent a finer DfE item number.
@@ -71,8 +69,7 @@ provenance strings. Read `BOOKLETS.md` before changing provision.
 
 ## Problem banks
 
-Banks live in `problems/`, one per practice set; the physics rules in `books/AGENTS.md`
-apply. The deltas here:
+Beyond the physics rules in `books/AGENTS.md`:
 
 - **Graphical calculus is not symbolic differentiation.** DfE C.3.9 asks for rates of change
   solved graphically or by spreadsheet; `diff` proves something the qualification does not ask

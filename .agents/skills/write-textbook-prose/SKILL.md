@@ -5,18 +5,17 @@ description: Write and revise textbook prose in the house voice — plain Englis
 
 # Write textbook prose
 
-The reader is mixed-attainment, aged 14–16, often reading English as an
-additional language, and often finds reading hard. Aim for the mathematics to be
-the only difficulty.
+The reader and the binding voice rules are in the root `AGENTS.md` (Voice and
+language). This skill adds the measurable targets, the substitutions and the
+procedure.
 
 ## Measurable targets
 
-The voice is a standard, not a style preference. The repo's current prose meets
-these; keep it that way.
+The voice is a standard, not a style preference.
 
 | Property | Target | Measured by |
 |---|---|---|
-| Mean sentence length | 9–15 words (book baseline ≈ 9.4) | audit script |
+| Mean sentence length | 9–15 words | audit script |
 | Sentence ceiling | no sentence over ~25 words; break anything over 32 | `textbook.lint` `style:long-sentence` |
 | Reading age | 12–14 (Flesch–Kincaid grade ≈ 5–8) | audit script |
 | Negative contractions | zero (`cannot`, `do not`, `is not`) | `textbook.lint` |
@@ -30,8 +29,6 @@ these; keep it that way.
 - **Active voice.** "The digit moves one place left", not "one place to the left
   is moved". Passive voice is the lint's biggest blind spot — read for it by hand.
 - **One idea per sentence.** If a sentence needs "and" twice, split it.
-- **Plain English. Explain every term on first use.** A term the reader has met
-  is not a term they can be assumed to know.
 - **Define every symbol in a formula.** A formula is not self-explaining: a reader
   who meets $r=\alpha\Delta t/\Delta x^{2}$ and is told nothing about $r$,
   $\alpha$, $\Delta t$ and $\Delta x$ has been handed a puzzle. Name each one
@@ -40,17 +37,9 @@ these; keep it that way.
   where a table carries many formulas, give one **The symbols** list under it. A
   symbol used once still counts, and the same letter used for two things in one
   table needs both definitions, named by the row they belong to.
-- **No slang, idioms or cultural references.** They exclude EAL readers and date
-  quickly. "piece of cake", "no-brainer" and "blunder" are out.
-- **Address the reader as `you`.** Use `we` only for reasoning together ("we can
-  check this by…"). Never `one`.
-- **Board command words keep their exam meaning.** `Work out`, `show that`,
-  `explain`, `give a reason`, `describe`, `compare`, `estimate`, `solve`,
-  `sketch`. When a question wants a reason, say so in the Learn page.
-- **Frame mistakes kindly.** `Watch out` presents a trap to spot, not a failure.
-  Say why the error happens.
-- **UK English and consistent units.** `0.5` always with a leading zero; currency
-  as `£1.20`.
+- **No slang or idioms**: "piece of cake", "no-brainer" and "blunder" are out.
+- **When a question wants a reason, say so** in the Learn page.
+- **`Watch out` presents a trap to spot**, and says why the error happens.
 
 ## Internal words must never reach the reader
 

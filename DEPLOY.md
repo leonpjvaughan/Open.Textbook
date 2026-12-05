@@ -1,6 +1,6 @@
 # Deploying
 
-Static files hosted on Cloudflare Workers at `https://open-textbook.org/`.
+Static files on Cloudflare Workers at `https://open-textbook.org/`.
 
 ## One-time setup
 
@@ -9,15 +9,16 @@ Static files hosted on Cloudflare Workers at `https://open-textbook.org/`.
 3. **GitHub Actions secrets**: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 4. **Custom domains** (Dashboard → `open-textbook` Worker → Domains & Routes): attach `open-textbook.org` (apex). Done in the dashboard so the API token needs no zone permissions.
 
-## CI pipeline (`verify.yml`)
+## Releases
 
-- **`dev` / PRs:** runs `plan`, `generated`, `build`, `content`, `solvers`, `otkd`, `workflows`, `preview` (all browser/figure/theme/print audits), and `gate` (`all checks`). Never tags or deploys.
-- **`main`:** reruns the full gate (including full `otkd-*` checks), then `tag and release` and `deploy to production`. Deploy downloads the `build` artefact and stamps `BUILD_TAG`/`BUILD_COMMIT` onto root assets without rebuilding.
-- **Post-merge delay:** GitHub may take ~2 minutes after a merge before firing the `main` push run. Do **not** manually dispatch `verify.yml` immediately — both share concurrency group `verify-refs/heads/main` (`cancel-in-progress: true`). If no push run appears after a few minutes, dispatch with `gh workflow run verify.yml --ref main`.
+CI owns release and deploy (`.github/AGENTS.md`): `main` reruns the gate, tags
+(`scripts/next-tag.sh`, `Europe/London`, e.g. `26.325.1`), releases, then deploys the
+verified `build` artefact, stamping `BUILD_TAG`/`BUILD_COMMIT` onto root assets only.
 
-### Release tags
-
-`scripts/next-tag.sh` generates `yy.<day-of-year-000>.<increment>` in `Europe/London` (e.g. `26.325.1`), reading existing tags from the GitHub API. Tested in `tests/test_release.py`.
+**After a merge, wait.** GitHub can take ~2 minutes to fire the `main` push run, and a manual
+`verify.yml` dispatch shares its concurrency group (`cancel-in-progress: true`), so
+dispatching early cancels one. Dispatch (`gh workflow run verify.yml --ref main`) only if no
+push run appears after a few minutes.
 
 ### Protecting `main`
 

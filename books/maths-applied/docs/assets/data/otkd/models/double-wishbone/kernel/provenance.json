@@ -1,6 +1,6 @@
 {
   "abi": "otkd-kernel-2",
-  "generator": "otkd 26.299.0",
+  "generator": "otkd 26.332.0",
   "layout": {
     "offsets": {
       "axs": 621,
@@ -33,7 +33,7 @@
   "sources": {
     "constraints.yaml": "fd35357ac45c8d77b9225caa8fc036c42f7d79f1952bf642bd24ca6b25513038",
     "geometry.yaml": "403a199ff68a7cb5682e70b06dfcf328036f407255f6b7e76a023f6dad29e466",
-    "study.yaml": "584f2a46a441fe83572d50ab95e8c540c31690012d514d064031505c991f2e47",
+    "study.yaml": "272c86f41dda5679108cb92e4e00fba7ee97a88516a250b73701a7a807c98943",
     "topology.yaml": "a43179c7945d1f61c8482c52e70d0ff62c6322b9b2a97c254e1b39aa16499a79"
   },
   "target": "wasm32-unknown-unknown",

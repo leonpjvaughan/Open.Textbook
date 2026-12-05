@@ -457,7 +457,7 @@ def test_the_redundant_kernel_matches_least_squares(redundant_kernel):
 
 
 def test_the_compliant_kernel_matches_the_equilibrium(compliant_kernel):
-    """The equilibrium is solved in the kernel, with the load case baked in."""
+    """The equilibrium is solved in the kernel, from the load case in its slots."""
     out, result, _ = compliant_kernel
     manifest = json.loads((out / "kernel.json").read_text())
     assert manifest["solver"] == "equilibrium"
@@ -468,6 +468,52 @@ def test_the_compliant_kernel_matches_the_equilibrium(compliant_kernel):
         assert np.max(np.abs(np.array(mine["q"]) - np.array(theirs["q"]))) < 1e-8
         for name in ("camber", "toe", "track"):
             assert abs(mine["metrics"][name] - theirs["metrics"][name]) < 1e-7, name
+
+
+def test_an_equilibrium_kernel_takes_its_loads_at_run_time(compliant_kernel):
+    """The equilibrium's loads are slots too: a page changes the magnitudes, not the model."""
+    out, _result, _reference = compliant_kernel
+    manifest = json.loads((out / "kernel.json").read_text())
+    assert manifest["layout"]["sizes"]["ld"] == 6
+    assert len(manifest["loads"]) == 2
+    (out / "loaded.mjs").write_text(
+        """
+import { writeFile } from 'node:fs/promises';
+import kernel from './kernel.js';
+await kernel.ready();
+kernel.setGeometry(kernel.manifest.default_geometry);
+kernel.setLoads([0, 0, -7000, 3600, 0, 0]);
+kernel.design();
+kernel.setDrive(0);
+const residual = kernel.solve(60);
+await writeFile('./loaded.json', JSON.stringify({ residual, points: kernel.world() }));
+"""
+    )
+    result = subprocess.run(
+        ["node", "loaded.mjs"], cwd=out, capture_output=True, text=True, timeout=300
+    )
+    if result.returncode != 0:
+        pytest.fail(f"node failed:\n{result.stdout}\n{result.stderr}")
+    loaded = json.loads((out / "loaded.json").read_text())
+    assert loaded["residual"] < 1e-8
+
+    model = otkd.load(EXAMPLES / "double-wishbone-compliant")
+    problem = Problem(model)
+    g = problem.numbers()
+    forces = ([0.0, 0.0, -7000.0], [3600.0, 0.0, 0.0])
+    loads = [
+        (
+            problem.resolved.point_body[problem.topology.sites[load.site].origin],
+            problem.topology.sites[load.site].origin,
+            np.asarray(force, dtype=float),
+        )
+        for load, force in zip(model.study.loads, forces, strict=True)
+    ]
+    system = System(problem, g, problem.theta_for({"lca-drive": 0.0}))
+    q = equilibrium(system, problem.q0(), loads)[0]
+    expected = problem.world_points(q)
+    for name, point in expected.items():
+        assert np.max(np.abs(np.array(loaded["points"][name]) - point)) < 1e-8, name
 
 
 def test_an_under_determined_model_is_refused(tmp_path):

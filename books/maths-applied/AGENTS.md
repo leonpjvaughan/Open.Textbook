@@ -114,32 +114,27 @@ the site from `docs/assets/data/`.
 - A figure may solve a small closed-form problem in its module (two circles meeting is
   arithmetic, not a solver). Never a second general solver; never invented iteration data.
 - `docs/assets/data/otkd/` is built from `solvers/otkd`: one `out.js` per model, plus a
-  solver compiled to WebAssembly from the same derivation as its Python engine. Import one:
-  `../data/otkd/models/double-wishbone/kernel/kernel.js`. Vendored means unchanged: edit
-  nothing under `otkd/`, change `solvers/otkd`, run `scripts/build-otkd.sh`, commit what it
-  writes. The gate and deploy run `--verify` against `SHA256SUMS` offline; changed-path CI
-  rebuilds and diffs. `tests/test_maths_applied_data.py` checks each kernel's base64 against
-  its `.wasm`.
-- One import, no fetch: the binary is base64 inside `kernel.js`; the `.wasm` is provenance.
+  WebAssembly solver from the same derivation, imported as
+  `../data/otkd/models/double-wishbone/kernel/kernel.js` (binary inlined; the `.wasm` is
+  provenance). Edit nothing under `otkd/`: change `solvers/otkd`, run `scripts/build-otkd.sh`,
+  commit what it writes (`solvers/otkd/docs/wasm.md` §6). `tests/test_maths_applied_data.py`
+  checks each kernel's base64 against its `.wasm`.
 - Say which model is speaking: the kernel solves the three-dimensional mechanism and reports
   camber with the opposite sign to this book. A figure that uses it says both. A difference
   between models is printed, never tuned away.
 
 ## The solver's findings are chapter material
 
-`solvers/otkd/AGENTS.md` carries *Solver findings are teaching material*: each entry is a
-finding with a **tell**, a measurement that separates two explanations and that a reader can
-reproduce. When writing or revising a section, ask whether a tell serves the page better
-than a statement of the result.
+A solver finding with a **tell** (`solvers/otkd/AGENTS.md`) is a measurement a reader can
+reproduce that separates two explanations. Ask whether a tell serves the page better than a
+statement of the result.
 
 ## Snippets: pseudocode, not source
 
-Each section shows its mathematics as **Python-style pseudocode** — residual, Jacobian, step,
-rank test — with real names and shapes, the implementation elided, then links the
-corresponding file in `otkd`.
-
-Do **not** paste the package's source. Checked is that the symbols exist in the real module,
-not that the text matches.
+Each section shows its mathematics as **Python-style pseudocode** (residual, Jacobian, step,
+rank test) with real names and shapes and the implementation elided. Do **not** paste the
+package's source. A snippet whose first line is `# file.py — …` must link that file in
+`solvers/otkd`; `tests/test_maths_applied_data.py` checks the link, not the text.
 
 ## Before you publish a section
 
@@ -158,6 +153,5 @@ can watch: state the question, the first model, what it cannot do, and a **limit
 test, no chapter; candidates with their limits are in `ideas.md`.
 
 **Kinds of question are not a chapter of this book**: that map is `books/numerical-methods/`.
-`:::class <slug>` resolves against `map.yaml → pages`, emits a root-absolute
-`/numerical-methods/<slug>/` href in one small aside, prints the entry's `signature`, and
-fails the build on an unknown slug. Put it where the class first becomes true.
+Point to it with `:::class <slug>` where the class first becomes true
+(`books/numerical-methods/AGENTS.md`, *How another book points here*).

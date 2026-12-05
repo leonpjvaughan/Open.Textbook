@@ -1,6 +1,6 @@
 ---
 name: modern-web-guidance
-description: Query the pinned Google/Chrome Modern Web Guidance pack before writing HTML, CSS, or client-side JavaScript — 210 guides across 16 disciplines, searched by English query and read in full. Use when authoring or reviewing markup, styles, a browser-facing module, a service worker, or a figure's DOM and events, and when deciding whether a platform API or a library is the current answer.
+description: Query the pinned Google/Chrome Modern Web Guidance pack before writing HTML, CSS, or client-side JavaScript — guides searched by English query and read in full. Use when authoring or reviewing markup, styles, a browser-facing module, a service worker, or a figure's DOM and events, and when deciding whether a platform API or a library is the current answer.
 ---
 
 # Modern Web Guidance
@@ -11,9 +11,9 @@ modules, the service worker — and a hazard here is a pattern that was current
 when the model learned it and is legacy now.
 
 The pack is a **source of guidance, not a gate**. It teaches; `textbook.lint`,
-`tools types`, `canvas`, `audit` and `pytest` decide. Nothing in this repository
-fails a build because a guide was not consulted, and a green gate does not mean
-the guidance was followed.
+`tools types`, `canvas`, `audit` and `pytest` decide. Nothing fails a build because
+a guide was not consulted, and a green gate does not mean the guidance was
+followed. A pattern that keeps recurring becomes a lint rule, which is the gate.
 
 ## The commands
 
@@ -23,7 +23,7 @@ through `npm` so the version cannot drift:
 ```bash
 npm run guidance -- search "container query card layout"   # ids and descriptions
 npm run guidance -- retrieve "light-dismiss-a-dialog"      # one guide, in full
-npm run guidance -- list                                   # all 210 use cases
+npm run guidance -- list                                   # every use case
 npm run guidance:legacy                                    # a report, not a gate
 ```
 
@@ -58,12 +58,11 @@ with `head` or `cat`.
 | Deterministic on a modern codebase | Weak: silence is not proof. Treat findings as leads, and the absence of findings as no information. |
 | An answer about type, layout or the build | No. It is the browser platform only. |
 
-**What the scan reads, and what it skips.** It skips documentation and test
-directories by default. Findings outside the shipped code (`assets/`, `engine/`, `tools/`, books) change
-nothing a reader sees: say so rather than fixing them. The shipped code is `assets/`, `engine/`, `tools/` and
-`books/*/docs/assets/`; the generated `assets/figures/kit/*.js` is read only
-through its source beside it, because fixing the output is undone by the next
-build.
+**What the scan reads.** It skips documentation and test directories. The
+shipped code is `assets/`, `engine/`, `tools/` and `books/*/docs/assets/`; a
+finding elsewhere changes nothing a reader sees, so say so rather than fix it. Fix
+the generated `assets/figures/kit/*.js` through its TypeScript source, or the next
+build undoes it.
 
 ## Where it matters in this repository
 

@@ -1,6 +1,6 @@
 # Repository shape
 
-Shared engine and design system; per-book curriculum, content, problem banks, and booklets. Authoring rules live in `AGENTS.md`.
+Shared engine and design system; per-book curriculum, content, problem banks and booklets.
 
 ## Layout
 
@@ -8,8 +8,8 @@ Shared engine and design system; per-book curriculum, content, problem banks, an
 |---|---|---|
 | `engine/src/textbook/` | Pipeline, hooks, scaffold, lint, booklet builder, verifier, portal | shared |
 | `assets/` | Shared CSS, figure kit (`assets/figures/src/` → compiled `assets/figures/`), shared figures, booklet/settings/offline runtimes | shared |
-| `themes/` | Nine light/dark theme bundles (`*.yaml` → generated `assets/stylesheets/themes.css`) | shared |
-| `assets/stylesheets/layouts/` | Five layouts (`collection.yaml → layouts`): geometry only, over one DOM | shared |
+| `themes/` | Light/dark theme bundles (`*.yaml` → generated `assets/stylesheets/themes.css`) | shared |
+| `assets/stylesheets/layouts/` | Layouts (`collection.yaml → layouts`): geometry only, over one DOM | shared |
 | `tools/` | TypeScript audit & verification CLI (`tools/src/` → `tools/dist/cli.js`) | shared |
 | `solvers/` | Rust → wasm numerical kernels (`ot-solve`, `otkd`) sharing `solvers/ABI.md` | shared |
 | `research/` | Pedagogy evidence (`pedagogy.md`), legal basis (`legal/`), fetched primary sources (`sources/`) | shared |
@@ -25,16 +25,16 @@ Shared engine and design system; per-book curriculum, content, problem banks, an
 
 ## Theming
 
-- **Bundles (`themes/<id>.yaml`)** own surfaces, ink, semantic tokens, and typography across every book.
-- **Books (`book.yaml → theme`)** contribute only `--tb-book-*` subject tints (composed via `var(--tb-book-accent, fallback)` unless the bundle lists the token under `fixed:`).
+Bundle × subject tint; the model and its rules are in `assets/AGENTS.md`.
+
 - **Cascade:** `assets/stylesheets/extra.css` (structure, zero colours) → `assets/stylesheets/themes.css` (generated from `themes/`) → `book.css` (generated subject tint) → `book-local.css` (authored per-book overrides).
-- **Preferences:** origin-wide `localStorage` keys `textbooks:scheme` (`default`|`slate`) and `textbooks:theme` (bundle id), applied pre-paint by `page.html` / `portal.html` and written by `assets/settings/settings.js`.
-- **Contrast & surface invariants:** `tests/test_themes.py` checks WCAG + APCA contrast across every bundle × book × scheme plus `code_bg` ΔE separation.
+- **Preferences:** origin-wide `localStorage` keys `textbooks:scheme` (`default`|`slate`), `textbooks:theme` (bundle id) and `textbooks:style` (layout id), applied pre-paint by the script `hooks/prefs.py` generates and written by `assets/settings/settings.js`.
+- **Contrast:** `tests/test_themes.py`, every bundle × book × scheme.
 
 ## Adding a book
 
 1. Create `books/<id>/` with `book.yaml`, `curriculum.yaml`, `sources.yaml`, `AGENTS.md`, `docs/`, `problems/`, and (if applicable) `booklet/`.
-2. Register `<id>` in `collection.yaml`.
+2. Set `book.yaml → qualification`; books are discovered from `books/*/book.yaml`, and `collection.yaml → qualifications` orders the groups.
 3. Run `python -m textbook.scaffold`, `python -m textbook.booklet`, and `python -m textbook.portal`. CI discovers the new book automatically via `python -m textbook.plan`.
 
 ### Book declarations
@@ -47,4 +47,4 @@ Shared engine and design system; per-book curriculum, content, problem banks, an
 
 ## Hosting
 
-Static files deployed to Cloudflare Workers (`wrangler.jsonc`) at `https://open-textbook.org/`. Security headers ship in generated `site/_headers` (no `Cache-Control`; Workers' `max-age=0, must-revalidate` + `ETag` ensures instant deploys). PWA (`manifest.webmanifest`, `sw.js`) and booklet/settings runtimes are progressive enhancements; prose and build-time MathML require no JS. See `DEPLOY.md`.
+Static files on Cloudflare Workers (`wrangler.jsonc`); headers, caching and runbook in `DEPLOY.md`. Prose and build-time MathML need no JavaScript; the PWA (`manifest.webmanifest`, `sw.js`) and the booklet and settings runtimes are progressive enhancements.
